@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#262421">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Šah sa mentorom</title>
+<meta name="claude:search" content="Šahovska igra na srpskom protiv računara sa četiri nivoa težine, od amatera do velemajstora. Mentor ocenjuje svaki potez (briljantan, najbolji, odličan, dobar, netačnost, greška, gruba greška) i objašnjava zašto. Zelena tabla, panel mentora, pregled partije i statistika. Chess trainer with move review.">
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#262421;color:#e8e6e3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#app{--sz:min(100vw - 12px, 100dvh - 318px, 560px);display:flex;flex-direction:column;align-items:center;min-height:100dvh;padding:env(safe-area-inset-top) 6px calc(env(safe-area-inset-bottom) + 4px)}
+.top{width:var(--sz);min-width:300px;display:flex;align-items:center;gap:8px;padding:8px 0 6px}
+.brand{font-weight:700;font-size:17px;flex:1;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.chip{background:#3c3a37;border-radius:14px;padding:5px 12px;font-size:13px;font-weight:600}
+.icon{font-size:22px;padding:2px 6px}
+
+.evalbar{position:relative;width:var(--sz);height:12px;background:#403d39;border-radius:6px;overflow:hidden;margin-bottom:6px}
+.evalbar .fill{position:absolute;inset:0 auto 0 0;width:50%;background:#e8e6e3;transition:width .5s}
+.evalbar .lbl{position:absolute;right:6px;top:-1px;font-size:10px;font-weight:700;color:#888;mix-blend-mode:difference}
+.evalbar.off{visibility:hidden;height:4px}
+
+.board-wrap{position:relative;width:var(--sz);height:var(--sz);min-width:300px;min-height:300px}
+.board{position:absolute;inset:0;border-radius:4px;overflow:hidden;box-shadow:0 4px 14px #0007}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;user-select:none}
+.light{background:#eeeed2}.dark{background:#769656}
+.light.last{background:#f6f669}.dark.last{background:#baca2b}
+.light.better{background:#a9d98c}.dark.better{background:#5fae46}
+.sq.sel{box-shadow:inset 0 0 0 100px #ffff3366}
+.sq.focus{box-shadow:inset 0 0 0 4px #4fc3f7}
+.sq.check{background:radial-gradient(circle,#ff3b3b 0%,#e0303088 45%,transparent 75%)}
+.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#0000002e}
+.sq.risky::before{content:"";position:absolute;inset:10%;border-radius:50%;border:4px solid #ff9800;pointer-events:none}
+.sq.mchk{box-shadow:inset 0 0 0 5px #e53935}
+.sq.mguard{box-shadow:inset 0 0 0 5px #ff9800}
+.sq.mblock{box-shadow:inset 0 0 0 5px #42a5f5}
+.sq.mesc::before{content:"×";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--sz) / 8 * .7);font-weight:300;color:#e53935cc;line-height:1;pointer-events:none}
+.sq.odot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#d8343499}
+.sq.ohit::after{content:"";position:absolute;inset:4%;border-radius:50%;border:5px solid #d83434cc}
+.sq.osel{box-shadow:inset 0 0 0 100px #e0303040}
+.sq.cap::after{content:"";position:absolute;inset:4%;border-radius:50%;border:5px solid #0000002e}
+.pc{width:92%;height:92%;pointer-events:none;z-index:1;filter:drop-shadow(0 1.5px 1px #0004)}
+.pc.w{--pf:#fff;--ps:#222;--pd:#222}
+.pc.b{--pf:#2b2926;--ps:#000;--pd:#e8e6e3}
+.pc.ico{width:1.3em;height:1.3em;vertical-align:-.3em;filter:none}.pc.big{width:34px;height:34px;vertical-align:middle}
+.cr,.cf{position:absolute;font-style:normal;font-size:10px;font-weight:700;opacity:.75;pointer-events:none}
+.cr{left:2px;top:1px}.cf{right:3px;bottom:0}
+.light .cr,.light .cf{color:#769656}.dark .cr,.dark .cf{color:#eeeed2}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.badge{position:absolute;transform:translate(-104%,4%);width:calc(var(--sz) / 8 * .42);height:calc(var(--sz) / 8 * .42);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--sz) / 8 * .24);font-weight:800;color:#fff;z-index:3;box-shadow:0 1px 3px #0008;pointer-events:none}
+.hidden{display:none!important}
+
+.toast{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);padding:10px 20px;border-radius:24px;font-weight:800;font-size:20px;color:#fff;z-index:5;box-shadow:0 6px 20px #0009;pointer-events:none;animation:pop 1.6s ease forwards;white-space:nowrap}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.review-banner{width:var(--sz);min-width:300px;text-align:center;font-size:12px;line-height:1.35;color:#ffcf66;padding:4px 2px 0}
+
+.mentor{width:var(--sz);min-width:300px;display:flex;gap:8px;margin-top:8px;align-items:flex-start}
+.avatar{font-size:30px;line-height:1;background:#3c3a37;border-radius:50%;width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}
+.bubble{flex:1;background:#33312e;border-radius:4px 12px 12px 12px;padding:9px 11px;min-height:64px;max-height:32dvh;overflow-y:auto;font-size:14px;line-height:1.4}
+.mhead{font-weight:800;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.mhead .mword{font-weight:500;opacity:.65;font-size:13px}
+.mhead{flex-wrap:wrap}
+.mhead .sym{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;padding:0 4px;color:#fff;font-size:12px}
+.mopp{margin-top:6px;color:#c9c6c2;border-top:1px solid #45423e;padding-top:5px}
+.mopp:empty{display:none}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.links .link{background:#3c3a37;border-radius:16px;padding:6px 12px}
+.link{color:#8ec5ff;padding:4px 0 0;font-size:13px;font-weight:600}
+.link.danger-link{color:#ff8a80}
+.sq.danger{box-shadow:inset 0 0 0 100px #e0303070;animation:danger 1s ease-in-out 3}
+@keyframes danger{50%{box-shadow:inset 0 0 0 100px #e0303030}}
+.thinking::after{content:"";display:inline-block;width:1em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+
+.continue{width:var(--sz);min-width:300px;margin-top:8px;padding:12px;border-radius:10px;background:#81b64c;color:#fff;font-weight:800;font-size:16px;box-shadow:0 3px 0 #5d8a32;animation:nudge .8s ease-in-out 2}
+@keyframes nudge{50%{transform:translateY(-2px)}}
+.moves{width:var(--sz);min-width:300px;display:flex;gap:4px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}
+.moves::-webkit-scrollbar{display:none}
+.mv{flex:none;font-size:13px;padding:4px 7px;border-radius:6px;background:#302e2b;display:flex;gap:4px;align-items:center}
+.mv .n{color:#8b8987}
+.mv.cur{background:#5d5a55}
+.mv .s{font-weight:800;font-size:11px}
+
+.controls{width:var(--sz);min-width:300px;display:flex;gap:4px;margin-top:auto;padding-top:6px}
+.ctl{flex:1;background:#3c3a37;border-radius:8px;height:44px;font-size:18px;position:relative}
+.ctl:active{background:#55524d}
+.ctl:disabled{opacity:.35}
+.ctl.help small{position:absolute;right:4px;top:2px;font-size:10px;color:#b0aca7}
+
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:#2f2d2a;width:min(100%,520px);max-height:92dvh;overflow-y:auto;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 10px;font-size:20px}
+.sheet p{margin:6px 0;line-height:1.45;color:#d6d3cf}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
+.opts.three{grid-template-columns:1fr 1fr 1fr}
+.opt{background:#3c3a37;border-radius:10px;padding:11px 8px;text-align:center;border:2px solid transparent}
+.opt.on{border-color:#81b64c;background:#3f4a33}
+.opt b{display:block;font-size:15px}.opt span{font-size:11px;color:#aaa}
+.lbl2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9a9692;margin-top:6px}
+.btn{display:block;width:100%;padding:13px;border-radius:10px;font-weight:800;font-size:16px;margin-top:8px;background:#81b64c;color:#fff;box-shadow:0 3px 0 #5d8a32}
+.btn.sec{background:#45423e;box-shadow:0 3px 0 #2a2825}
+.btn.warn{background:#c0503a;box-shadow:0 3px 0 #8a3626}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #3c3a37;gap:10px}
+.toggle input{width:22px;height:22px;accent-color:#81b64c;flex:none}
+.toggle small{display:block;color:#9a9692}
+.counts{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:10px 0}
+.counts div,.cnt{display:flex;align-items:center;gap:6px;font-size:14px}
+.cnt{background:#3a3835;border-radius:8px;padding:8px;text-align:left}
+.cnt:disabled{opacity:.4}
+.cnt:not(:disabled):active{background:#55524d}
+.mlist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.mitem{background:#3a3835;border-radius:10px;padding:10px 12px;text-align:left;line-height:1.35}
+.mitem:active{background:#55524d}
+.mitem .mnum{display:block;font-size:11px;color:#9a9692;text-transform:uppercase}
+.mitem .msan{color:#9a9692;font-size:13px}
+.mitem small{display:block;color:#c9c6c2;margin-top:3px;font-size:13px}
+.big-sym{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:14px;color:#fff;font-size:14px;vertical-align:middle}
+.counts .sym{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:10px;color:#fff;font-size:11px;font-weight:800}
+.counts b{margin-left:auto}
+.big{font-size:40px;font-weight:800;text-align:center;margin:4px 0}
+.medal{background:#3f4a33;border-radius:10px;padding:10px;text-align:center;font-weight:700;margin:8px 0}
+.promo{display:flex;justify-content:space-around;margin:10px 0}
+.promo button{width:70px;height:70px;background:#eeeed2;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.menu button{display:block;width:100%;text-align:left;padding:14px 6px;font-size:16px;border-bottom:1px solid #3c3a37}
+.stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #3c3a37}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Vektorske figure. Boje dolaze iz CSS promenljivih: --pf (ispuna), --ps (obris), --pd (detalji). -->
+  <defs>
+    <g id="pBase" fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+      <rect x="13" y="32" width="19" height="4" rx="1"/>
+      <rect x="10" y="36" width="25" height="5" rx="1.8"/>
+    </g>
+    <symbol id="p1" viewBox="0 0 45 45">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M18.5,22 L26.5,22 C27,27 29,30 30.5,32 L14.5,32 C16,30 18,27 18.5,22 Z"/>
+        <rect x="17" y="19" width="11" height="3.2" rx="1.6"/>
+        <circle cx="22.5" cy="13" r="5.5"/>
+      </g>
+      <use href="#pBase"/>
+    </symbol>
+    <symbol id="p2" viewBox="0 0 45 45">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M31,33 L31,22 C32,14 28,8.5 21.5,8 L20,4.5 L17.5,8.8 C13.5,10.5 11,14.5 9.8,19 C9.3,21 10,22.8 11.8,23.2 L14.5,22.6 C16.5,22 18.3,20.8 19.6,19.2 C19.5,24.5 15,27 15,33 Z"/>
+      </g>
+      <circle cx="16" cy="13.6" r="1.2" fill="var(--pd)"/>
+      <path d="M22,9.5 C26.5,11 29,15.5 28.6,22" fill="none" stroke="var(--pd)" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+      <use href="#pBase"/>
+    </symbol>
+    <symbol id="p3" viewBox="0 0 45 45">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M18,27 L27,27 L29.5,32 L15.5,32 Z"/>
+        <rect x="16.5" y="24" width="12" height="3.2" rx="1.6"/>
+        <path d="M22.5,7.5 C17,12 15,16.5 16.2,20.8 C17.2,24.6 27.8,24.6 28.8,20.8 C30,16.5 28,12 22.5,7.5 Z"/>
+        <circle cx="22.5" cy="5.5" r="2.4"/>
+      </g>
+      <path d="M25.5,12 L21,17.5 M20.5,15 L24.5,15" stroke="var(--pd)" stroke-width="1.4" stroke-linecap="round"/>
+      <use href="#pBase"/>
+    </symbol>
+    <symbol id="p4" viewBox="0 0 45 45">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M15.5,16 L29.5,16 L30.5,32 L14.5,32 Z"/>
+        <path d="M11.5,7 L16,7 L16,10 L19.8,10 L19.8,7 L25.2,7 L25.2,10 L29,10 L29,7 L33.5,7 L33.5,13.5 L30.5,16.5 L14.5,16.5 L11.5,13.5 Z"/>
+      </g>
+      <path d="M14.8,27 L30.2,27" stroke="var(--pd)" stroke-width="1" opacity=".6"/>
+      <use href="#pBase"/>
+    </symbol>
+    <symbol id="p5" viewBox="0 0 45 45">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M13.5,32 L11,14 L17.2,23 L16.5,10.5 L21,22 L22.5,8.5 L24,22 L28.5,10.5 L27.8,23 L34,14 L31.5,32 Z"/>
+        <circle cx="11" cy="13" r="2.2"/><circle cx="16.5" cy="9.5" r="2.2"/><circle cx="22.5" cy="7.5" r="2.2"/>
+        <circle cx="28.5" cy="9.5" r="2.2"/><circle cx="34" cy="13" r="2.2"/>
+      </g>
+      <path d="M14,28 C19,26.5 26,26.5 31,28" fill="none" stroke="var(--pd)" stroke-width="1" opacity=".7"/>
+      <use href="#pBase"/>
+    </symbol>
+    <symbol id="p6" viewBox="0 0 45 45">
+      <path d="M22.5,3.5 L22.5,12 M19,7 L26,7" stroke="var(--ps)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22.5,3.5 L22.5,12 M19,7 L26,7" stroke="var(--pf)" stroke-width="0.9" stroke-linecap="round"/>
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M20,13.5 C20,11 25,11 25,13.5 L24,19 L21,19 Z"/>
+        <path d="M14.5,32 C10.5,25 11.5,18 17,17 C20,16.4 22,18.8 22.5,21 C23,18.8 25,16.4 28,17 C33.5,18 34.5,25 30.5,32 Z"/>
+      </g>
+      <path d="M15,27.5 C19.5,26 25.5,26 30,27.5 M22.5,21 L22.5,26.5" fill="none" stroke="var(--pd)" stroke-width="1" opacity=".7"/>
+      <use href="#pBase"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header class="top">
+    <div class="brand"><svg class="pc w ico" viewBox="0 0 45 45"><use href="#p2"/></svg> Šah sa mentorom</div>
+    <button id="btnLevel" class="chip" aria-label="Nivo protivnika"></button>
+    <button id="btnMenu" class="icon" aria-label="Meni">☰</button>
+  </header>
+
+  <div id="evalbar" class="evalbar"><div class="fill"></div><span class="lbl"></span></div>
+
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <div id="reviewBanner" class="review-banner hidden"></div>
+
+  <section class="mentor">
+    <div class="avatar" aria-hidden="true">🎓</div>
+    <div class="bubble">
+      <div id="mentorHead" class="mhead"></div>
+      <div id="mentorText" class="mtext"></div>
+      <div id="mentorOpp" class="mopp"></div>
+      <div class="links">
+        <button id="btnBackList" class="link hidden">↩ Nazad na listu</button>
+        <button id="btnShowCons" class="link danger-link hidden">⚠ Pogledaj posledicu</button>
+        <button id="btnShowBest" class="link hidden">▶ Pogledaj bolji potez</button>
+      </div>
+    </div>
+  </section>
+
+  <button id="btnContinue" class="continue hidden">Nastavi ▶</button>
+
+  <div id="moves" class="moves"></div>
+
+  <nav class="controls">
+    <button id="btnFirst" class="ctl" aria-label="Početak">⏮</button>
+    <button id="btnPrev" class="ctl" aria-label="Prethodni potez">◀</button>
+    <button id="btnNext" class="ctl" aria-label="Sledeći potez">▶</button>
+    <button id="btnLast" class="ctl" aria-label="Trenutna pozicija">⏭</button>
+    <button id="btnHint" class="ctl help">💡<small id="hintLeft"></small></button>
+    <button id="btnUndo" class="ctl help">↶<small id="undoLeft"></small></button>
+    <button id="btnResign" class="ctl" aria-label="Predaj">🏳</button>
+  </nav>
+</div>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+
+<script id="core-src">/*
+ * core.js — pravila šaha (0x88 tabla) i šahovski engine.
+ * Ne zavisi od DOM-a, pa radi i u glavnoj niti i u Web Workeru.
+ * Izvozi globalni objekat `Core`.
+ */
+var Core = (function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- konstante
+  var PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6;
+  var WHITE = 0, BLACK = 8;
+  var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  var N_DIRS = [-33, -31, -18, -14, 14, 18, 31, 33];
+  var B_DIRS = [-17, -15, 15, 17];
+  var R_DIRS = [-16, -1, 1, 16];
+  var K_DIRS = [-17, -16, -15, -1, 1, 15, 16, 17];
+  var FL_EP = 1, FL_CASTLE = 2, FL_DOUBLE = 4;
+  var VALUE = [0, 100, 320, 330, 500, 900, 20000];
+  var MATE = 30000, INF = 32000;
+
+  // Polja: sq = red*16 + kolona, red 0 = 8. red table (gore).
+  function sqName(sq) { return 'abcdefgh'[sq & 7] + (8 - (sq >> 4)); }
+  function sqFromName(n) { return (8 - (+n[1])) * 16 + 'abcdefgh'.indexOf(n[0]); }
+
+  // Potez kao ceo broj: from | to<<7 | promo<<14 | flags<<17
+  function mkMove(from, to, promo, fl) { return from | (to << 7) | (promo << 14) | (fl << 17); }
+  function mFrom(m) { return m & 127; }
+  function mTo(m) { return (m >> 7) & 127; }
+  function mPromo(m) { return (m >> 14) & 7; }
+  function mFlags(m) { return m >>> 17; }
+
+  // ---------------------------------------------------------------- zobrist
+  var seed = 0x2545F491;
+  function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; }
+  var Z1 = new Int32Array(16 * 128), Z2 = new Int32Array(16 * 128);
+  var ZC1 = new Int32Array(16), ZC2 = new Int32Array(16);
+  var ZE1 = new Int32Array(128), ZE2 = new Int32Array(128);
+  var i;
+  for (i = 0; i < Z1.length; i++) { Z1[i] = rnd(); Z2[i] = rnd(); }
+  for (i = 0; i < 16; i++) { ZC1[i] = rnd(); ZC2[i] = rnd(); }
+  for (i = 0; i < 128; i++) { ZE1[i] = rnd(); ZE2[i] = rnd(); }
+  var ZT1 = rnd(), ZT2 = rnd();
+
+  var CASTLE_MASK = new Int8Array(128).fill(15);
+  CASTLE_MASK[0x74] = 12; CASTLE_MASK[0x77] = 14; CASTLE_MASK[0x70] = 13;
+  CASTLE_MASK[0x04] = 3; CASTLE_MASK[0x07] = 11; CASTLE_MASK[0x00] = 7;
+
+  // =================================================================== Chess
+  function Chess(fen) { this.b = new Int8Array(128); this.load(fen || START_FEN); }
+
+  Chess.prototype.load = function (fen) {
+    var parts = fen.trim().split(/\s+/), b = this.b, row = 0, col = 0, k, c;
+    b.fill(0); this.kings = [0, 0];
+    for (k = 0; k < parts[0].length; k++) {
+      c = parts[0][k];
+      if (c === '/') { row++; col = 0; }
+      else if (c >= '1' && c <= '8') col += +c;
+      else {
+        var lower = c.toLowerCase(), t = '.pnbrqk'.indexOf(lower), color = c === lower ? BLACK : WHITE;
+        b[row * 16 + col] = t | color;
+        if (t === KING) this.kings[color ? 1 : 0] = row * 16 + col;
+        col++;
+      }
+    }
+    this.turn = parts[1] === 'b' ? BLACK : WHITE;
+    var cs = parts[2] || '-';
+    this.castle = (cs.indexOf('K') >= 0 ? 1 : 0) | (cs.indexOf('Q') >= 0 ? 2 : 0) |
+                  (cs.indexOf('k') >= 0 ? 4 : 0) | (cs.indexOf('q') >= 0 ? 8 : 0);
+    this.ep = parts[3] && parts[3] !== '-' ? sqFromName(parts[3]) : -1;
+    this.half = +(parts[4] || 0);
+    this.full = +(parts[5] || 1);
+    this.stack = []; this.hist = [];
+    this.rehash();
+  };
+
+  Chess.prototype.rehash = function () {
+    var h1 = 0, h2 = 0, sq, p;
+    for (sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) { sq += 7; continue; }
+      p = this.b[sq];
+      if (p) { h1 ^= Z1[p * 128 + sq]; h2 ^= Z2[p * 128 + sq]; }
+    }
+    h1 ^= ZC1[this.castle]; h2 ^= ZC2[this.castle];
+    if (this.ep >= 0) { h1 ^= ZE1[this.ep]; h2 ^= ZE2[this.ep]; }
+    if (this.turn) { h1 ^= ZT1; h2 ^= ZT2; }
+    this.h1 = h1; this.h2 = h2;
+  };
+
+  Chess.prototype.fen = function () {
+    var s = '', row, col, empty, p;
+    for (row = 0; row < 8; row++) {
+      empty = 0;
+      for (col = 0; col < 8; col++) {
+        p = this.b[row * 16 + col];
+        if (!p) { empty++; continue; }
+        if (empty) { s += empty; empty = 0; }
+        var ch = '.pnbrqk'[p & 7];
+        s += (p & 8) ? ch : ch.toUpperCase();
+      }
+      if (empty) s += empty;
+      if (row < 7) s += '/';
+    }
+    var cs = (this.castle & 1 ? 'K' : '') + (this.castle & 2 ? 'Q' : '') + (this.castle & 4 ? 'k' : '') + (this.castle & 8 ? 'q' : '');
+    return s + ' ' + (this.turn ? 'b' : 'w') + ' ' + (cs || '-') + ' ' + (this.ep >= 0 ? sqName(this.ep) : '-') + ' ' + this.half + ' ' + this.full;
+  };
+
+  Chess.prototype.attacked = function (sq, by) {
+    var b = this.b, k, t, q, d;
+    if (by === WHITE) {
+      t = sq + 15; if (!(t & 0x88) && b[t] === PAWN) return true;
+      t = sq + 17; if (!(t & 0x88) && b[t] === PAWN) return true;
+    } else {
+      t = sq - 15; if (!(t & 0x88) && b[t] === (PAWN | BLACK)) return true;
+      t = sq - 17; if (!(t & 0x88) && b[t] === (PAWN | BLACK)) return true;
+    }
+    for (k = 0; k < 8; k++) {
+      t = sq + N_DIRS[k]; if (!(t & 0x88) && b[t] === (KNIGHT | by)) return true;
+      t = sq + K_DIRS[k]; if (!(t & 0x88) && b[t] === (KING | by)) return true;
+    }
+    for (k = 0; k < 4; k++) {
+      d = B_DIRS[k]; t = sq + d;
+      while (!(t & 0x88)) { q = b[t]; if (q) { if (q === (BISHOP | by) || q === (QUEEN | by)) return true; break; } t += d; }
+      d = R_DIRS[k]; t = sq + d;
+      while (!(t & 0x88)) { q = b[t]; if (q) { if (q === (ROOK | by) || q === (QUEEN | by)) return true; break; } t += d; }
+    }
+    return false;
+  };
+
+  /** Sva polja sa figurama boje `by` koje napadaju polje `sq`. */
+  Chess.prototype.attackers = function (sq, by) {
+    var b = this.b, out = [], k, t, q, d;
+    var pd = by === WHITE ? [15, 17] : [-15, -17];
+    for (k = 0; k < 2; k++) { t = sq + pd[k]; if (!(t & 0x88) && b[t] === (PAWN | by)) out.push(t); }
+    for (k = 0; k < 8; k++) {
+      t = sq + N_DIRS[k]; if (!(t & 0x88) && b[t] === (KNIGHT | by)) out.push(t);
+      t = sq + K_DIRS[k]; if (!(t & 0x88) && b[t] === (KING | by)) out.push(t);
+    }
+    for (k = 0; k < 4; k++) {
+      d = B_DIRS[k]; t = sq + d;
+      while (!(t & 0x88)) { q = b[t]; if (q) { if (q === (BISHOP | by) || q === (QUEEN | by)) out.push(t); break; } t += d; }
+      d = R_DIRS[k]; t = sq + d;
+      while (!(t & 0x88)) { q = b[t]; if (q) { if (q === (ROOK | by) || q === (QUEEN | by)) out.push(t); break; } t += d; }
+    }
+    return out;
+  };
+
+  /** Polja koja figura na `sq` napada (pešak: samo dijagonale). */
+  Chess.prototype.attacksFrom = function (sq) {
+    var b = this.b, p = b[sq], t = p & 7, out = [], k, to, d, dirs;
+    if (!p) return out;
+    if (t === PAWN) {
+      var f = (p & 8) ? 16 : -16;
+      [f - 1, f + 1].forEach(function (c) { if (!((sq + c) & 0x88)) out.push(sq + c); });
+      return out;
+    }
+    dirs = t === KNIGHT ? N_DIRS : t === BISHOP ? B_DIRS : t === ROOK ? R_DIRS : K_DIRS;
+    var slide = t === BISHOP || t === ROOK || t === QUEEN;
+    for (k = 0; k < dirs.length; k++) {
+      d = dirs[k]; to = sq + d;
+      while (!(to & 0x88)) { out.push(to); if (b[to] || !slide) break; to += d; }
+    }
+    return out;
+  };
+
+  Chess.prototype.inCheck = function () { return this.attacked(this.kings[this.turn ? 1 : 0], this.turn ^ 8); };
+
+  Chess.prototype.pseudo = function (capOnly) {
+    var b = this.b, us = this.turn, them = us ^ 8, out = [], from, p, t, to, d, k, q, dirs, slide;
+    for (from = 0; from < 128; from++) {
+      if (from & 0x88) { from += 7; continue; }
+      p = b[from];
+      if (!p || (p & 8) !== us) continue;
+      t = p & 7;
+      if (t === PAWN) {
+        var dir = us ? 16 : -16, startRow = us ? 1 : 6, promoRow = us ? 7 : 0;
+        to = from + dir;
+        if (!b[to]) {
+          if ((to >> 4) === promoRow) {
+            out.push(mkMove(from, to, QUEEN, 0), mkMove(from, to, KNIGHT, 0), mkMove(from, to, ROOK, 0), mkMove(from, to, BISHOP, 0));
+          } else if (!capOnly) {
+            out.push(mkMove(from, to, 0, 0));
+            if ((from >> 4) === startRow && !b[to + dir]) out.push(mkMove(from, to + dir, 0, FL_DOUBLE));
+          }
+        }
+        for (k = -1; k <= 1; k += 2) {
+          to = from + dir + k;
+          if (to & 0x88) continue;
+          q = b[to];
+          if (q && (q & 8) === them) {
+            if ((to >> 4) === promoRow) out.push(mkMove(from, to, QUEEN, 0), mkMove(from, to, KNIGHT, 0), mkMove(from, to, ROOK, 0), mkMove(from, to, BISHOP, 0));
+            else out.push(mkMove(from, to, 0, 0));
+          } else if (to === this.ep) out.push(mkMove(from, to, 0, FL_EP));
+        }
+        continue;
+      }
+      dirs = t === KNIGHT ? N_DIRS : t === BISHOP ? B_DIRS : t === ROOK ? R_DIRS : K_DIRS;
+      slide = t === BISHOP || t === ROOK || t === QUEEN;
+      for (k = 0; k < dirs.length; k++) {
+        d = dirs[k]; to = from + d;
+        while (!(to & 0x88)) {
+          q = b[to];
+          if (q) { if ((q & 8) === them) out.push(mkMove(from, to, 0, 0)); break; }
+          if (!capOnly) out.push(mkMove(from, to, 0, 0));
+          if (!slide) break;
+          to += d;
+        }
+      }
+      if (t === KING && !capOnly) {
+        if (us === WHITE && from === 0x74) {
+          if ((this.castle & 1) && !b[0x75] && !b[0x76] && b[0x77] === ROOK && !this.attacked(0x74, them) && !this.attacked(0x75, them) && !this.attacked(0x76, them)) out.push(mkMove(0x74, 0x76, 0, FL_CASTLE));
+          if ((this.castle & 2) && !b[0x73] && !b[0x72] && !b[0x71] && b[0x70] === ROOK && !this.attacked(0x74, them) && !this.attacked(0x73, them) && !this.attacked(0x72, them)) out.push(mkMove(0x74, 0x72, 0, FL_CASTLE));
+        } else if (us === BLACK && from === 0x04) {
+          if ((this.castle & 4) && !b[0x05] && !b[0x06] && b[0x07] === (ROOK | BLACK) && !this.attacked(0x04, them) && !this.attacked(0x05, them) && !this.attacked(0x06, them)) out.push(mkMove(0x04, 0x06, 0, FL_CASTLE));
+          if ((this.castle & 8) && !b[0x03] && !b[0x02] && !b[0x01] && b[0x00] === (ROOK | BLACK) && !this.attacked(0x04, them) && !this.attacked(0x03, them) && !this.attacked(0x02, them)) out.push(mkMove(0x04, 0x02, 0, FL_CASTLE));
+        }
+      }
+    }
+    return out;
+  };
+
+  Chess.prototype.make = function (m) {
+    var b = this.b, from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >>> 17;
+    var us = this.turn, p = b[from], cap = b[to], h1 = this.h1, h2 = this.h2;
+    var u = { m: m, cap: cap, castle: this.castle, ep: this.ep, half: this.half, h1: h1, h2: h2 };
+    this.stack.push(u); this.hist.push(h1);
+    if (this.ep >= 0) { h1 ^= ZE1[this.ep]; h2 ^= ZE2[this.ep]; }
+    h1 ^= ZC1[this.castle]; h2 ^= ZC2[this.castle];
+    h1 ^= Z1[p * 128 + from]; h2 ^= Z2[p * 128 + from];
+    if (cap) { h1 ^= Z1[cap * 128 + to]; h2 ^= Z2[cap * 128 + to]; }
+    var np = promo ? (promo | us) : p;
+    b[to] = np; b[from] = 0;
+    h1 ^= Z1[np * 128 + to]; h2 ^= Z2[np * 128 + to];
+    if (fl & FL_EP) {
+      var cs = to + (us ? -16 : 16);
+      cap = b[cs]; u.cap = cap; b[cs] = 0;
+      h1 ^= Z1[cap * 128 + cs]; h2 ^= Z2[cap * 128 + cs];
+    } else if (fl & FL_CASTLE) {
+      var rf, rt;
+      if (to === 0x76) { rf = 0x77; rt = 0x75; } else if (to === 0x72) { rf = 0x70; rt = 0x73; }
+      else if (to === 0x06) { rf = 0x07; rt = 0x05; } else { rf = 0x00; rt = 0x03; }
+      var r = b[rf]; b[rt] = r; b[rf] = 0;
+      h1 ^= Z1[r * 128 + rf] ^ Z1[r * 128 + rt]; h2 ^= Z2[r * 128 + rf] ^ Z2[r * 128 + rt];
+    }
+    if ((p & 7) === KING) this.kings[us ? 1 : 0] = to;
+    this.castle &= CASTLE_MASK[from] & CASTLE_MASK[to];
+    h1 ^= ZC1[this.castle]; h2 ^= ZC2[this.castle];
+    this.ep = (fl & FL_DOUBLE) ? (from + to) >> 1 : -1;
+    if (this.ep >= 0) { h1 ^= ZE1[this.ep]; h2 ^= ZE2[this.ep]; }
+    this.half = ((p & 7) === PAWN || cap) ? 0 : this.half + 1;
+    if (us === BLACK) this.full++;
+    this.turn ^= 8; h1 ^= ZT1; h2 ^= ZT2;
+    this.h1 = h1; this.h2 = h2;
+  };
+
+  Chess.prototype.undo = function () {
+    var u = this.stack.pop(); this.hist.pop();
+    var b = this.b, m = u.m, from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >>> 17;
+    this.turn ^= 8;
+    var us = this.turn, p = promo ? (PAWN | us) : b[to];
+    b[from] = p;
+    if (fl & FL_EP) { b[to] = 0; b[to + (us ? -16 : 16)] = u.cap; } else b[to] = u.cap;
+    if (fl & FL_CASTLE) {
+      if (to === 0x76) { b[0x77] = b[0x75]; b[0x75] = 0; } else if (to === 0x72) { b[0x70] = b[0x73]; b[0x73] = 0; }
+      else if (to === 0x06) { b[0x07] = b[0x05]; b[0x05] = 0; } else { b[0x00] = b[0x03]; b[0x03] = 0; }
+    }
+    if ((p & 7) === KING) this.kings[us ? 1 : 0] = from;
+    this.castle = u.castle; this.ep = u.ep; this.half = u.half; this.h1 = u.h1; this.h2 = u.h2;
+    if (us === BLACK) this.full--;
+    return m;
+  };
+
+  Chess.prototype.makeNull = function () {
+    this.stack.push({ m: 0, ep: this.ep, half: this.half, h1: this.h1, h2: this.h2 });
+    this.hist.push(this.h1);
+    if (this.ep >= 0) { this.h1 ^= ZE1[this.ep]; this.h2 ^= ZE2[this.ep]; }
+    this.ep = -1; this.half++; this.turn ^= 8; this.h1 ^= ZT1; this.h2 ^= ZT2;
+  };
+  Chess.prototype.undoNull = function () {
+    var u = this.stack.pop(); this.hist.pop();
+    this.turn ^= 8; this.ep = u.ep; this.half = u.half; this.h1 = u.h1; this.h2 = u.h2;
+  };
+
+  Chess.prototype.isLegal = function (m) {
+    var us = this.turn; this.make(m);
+    var ok = !this.attacked(this.kings[us ? 1 : 0], this.turn);
+    this.undo(); return ok;
+  };
+
+  Chess.prototype.moves = function () {
+    var ps = this.pseudo(false), out = [], k;
+    for (k = 0; k < ps.length; k++) if (this.isLegal(ps[k])) out.push(ps[k]);
+    return out;
+  };
+
+  Chess.prototype.uci = function (m) {
+    return sqName(m & 127) + sqName((m >> 7) & 127) + (mPromo(m) ? '.pnbrqk'[mPromo(m)] : '');
+  };
+  Chess.prototype.findUci = function (u) {
+    var ms = this.moves(), k;
+    for (k = 0; k < ms.length; k++) if (this.uci(ms[k]) === u) return ms[k];
+    return 0;
+  };
+
+  /** Broj ponavljanja trenutne pozicije u istoriji (bez trenutne). */
+  Chess.prototype.repetitions = function () {
+    var n = 0, k, lim = Math.max(0, this.hist.length - this.half);
+    for (k = this.hist.length - 2; k >= lim; k -= 2) if (this.hist[k] === this.h1) n++;
+    return n;
+  };
+
+  Chess.prototype.insufficient = function () {
+    var b = this.b, sq, p, minors = 0;
+    for (sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) { sq += 7; continue; }
+      p = b[sq] & 7;
+      if (!p || p === KING) continue;
+      if (p === PAWN || p === ROOK || p === QUEEN) return false;
+      if (++minors > 1) return false;
+    }
+    return true;
+  };
+
+  Chess.prototype.hasPieces = function (color) {
+    var b = this.b, sq, p;
+    for (sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) { sq += 7; continue; }
+      p = b[sq];
+      if (p && (p & 8) === color && (p & 7) > PAWN && (p & 7) < KING) return true;
+    }
+    return false;
+  };
+
+  /** Stanje partije: null dok traje, inače {result:'1-0'|'0-1'|'1/2', reason}. */
+  Chess.prototype.status = function () {
+    if (this.moves().length === 0) {
+      if (this.inCheck()) return { result: this.turn ? '1-0' : '0-1', reason: 'mat' };
+      return { result: '1/2', reason: 'pat' };
+    }
+    if (this.half >= 100) return { result: '1/2', reason: 'pravilo 50 poteza' };
+    if (this.repetitions() >= 2) return { result: '1/2', reason: 'trostruko ponavljanje' };
+    if (this.insufficient()) return { result: '1/2', reason: 'nedovoljno materijala' };
+    return null;
+  };
+
+  // Notacija na srpskom: K kralj, D dama, T top, L lovac, S skakač (konj)
+  var SR_LETTER = ['', '', 'S', 'L', 'T', 'D', 'K'];
+  Chess.prototype.san = function (m) {
+    var from = m & 127, to = (m >> 7) & 127, fl = m >>> 17, p = this.b[from], t = p & 7, s;
+    if (fl & FL_CASTLE) s = (to & 7) === 6 ? 'O-O' : 'O-O-O';
+    else {
+      var cap = this.b[to] || (fl & FL_EP);
+      if (t === PAWN) {
+        s = cap ? 'abcdefgh'[from & 7] + 'x' : '';
+        s += sqName(to);
+        if (mPromo(m)) s += '=' + SR_LETTER[mPromo(m)];
+      } else {
+        s = SR_LETTER[t];
+        var ms = this.moves(), k, sameFile = false, sameRank = false, amb = false;
+        for (k = 0; k < ms.length; k++) {
+          var o = ms[k], of = o & 127;
+          if (of !== from && ((o >> 7) & 127) === to && (this.b[of] & 7) === t) {
+            amb = true;
+            if ((of & 7) === (from & 7)) sameFile = true;
+            if ((of >> 4) === (from >> 4)) sameRank = true;
+          }
+        }
+        if (amb) s += !sameFile ? 'abcdefgh'[from & 7] : !sameRank ? (8 - (from >> 4)) : sqName(from);
+        if (cap) s += 'x';
+        s += sqName(to);
+      }
+    }
+    this.make(m);
+    if (this.inCheck()) s += this.moves().length ? '+' : '#';
+    this.undo();
+    return s;
+  };
+
+  // =================================================================== ocena
+  var PST = {};
+  PST[PAWN] = [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5,
+    0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0];
+  PST[KNIGHT] = [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30,
+    -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50];
+  PST[BISHOP] = [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10,
+    -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20];
+  PST[ROOK] = [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5,
+    -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0];
+  PST[QUEEN] = [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5,
+    0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20];
+  var KING_MG = [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30,
+    -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20];
+  var KING_EG = [-50,-40,-30,-20,-20,-30,-40,-50, -30,-20,-10,0,0,-10,-20,-30, -30,-10,20,30,30,20,-10,-30, -30,-10,30,40,40,30,-10,-30,
+    -30,-10,30,40,40,30,-10,-30, -30,-10,20,30,30,20,-10,-30, -30,-30,0,0,0,0,-30,-30, -50,-30,-30,-30,-30,-30,-30,-50];
+  var PASSED_MG = [0, 5, 10, 20, 35, 60, 0], PASSED_EG = [0, 10, 20, 40, 70, 120, 0];
+  var PHASE = [0, 0, 1, 1, 2, 4, 0];
+
+  var wCnt = new Int8Array(8), bCnt = new Int8Array(8), bMin = new Int8Array(8), wMax = new Int8Array(8);
+
+  /** Statička ocena u stotinkama pešaka, iz ugla strane koja je na potezu. */
+  function evaluate(pos) {
+    var b = pos.b, sq, p, t, c, row, col, idx, f, ff;
+    var mg0 = 0, mg1 = 0, eg0 = 0, eg1 = 0, phase = 0, bish0 = 0, bish1 = 0, mat0 = 0, mat1 = 0;
+    wCnt.fill(0); bCnt.fill(0); bMin.fill(8); wMax.fill(-1);
+    for (sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) { sq += 7; continue; }
+      p = b[sq];
+      if ((p & 7) !== PAWN) continue;
+      row = sq >> 4; col = sq & 7;
+      if (p & 8) { bCnt[col]++; if (row < bMin[col]) bMin[col] = row; }
+      else { wCnt[col]++; if (row > wMax[col]) wMax[col] = row; }
+    }
+    for (sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) { sq += 7; continue; }
+      p = b[sq]; if (!p) continue;
+      t = p & 7; c = p & 8; row = sq >> 4; col = sq & 7;
+      idx = c ? (7 - row) * 8 + col : row * 8 + col;
+      var mg = 0, eg = 0;
+      phase += PHASE[t];
+      if (t === PAWN) {
+        mg = 100 + PST[PAWN][idx]; eg = 110 + (PST[PAWN][idx] >> 1);
+        var rr = c ? row - 1 : 6 - row, passed = true, isolated = true;
+        for (ff = col - 1; ff <= col + 1; ff++) {
+          if (ff < 0 || ff > 7) continue;
+          if (c ? wMax[ff] > row : bMin[ff] < row) passed = false;
+          if (ff !== col && (c ? bCnt[ff] : wCnt[ff])) isolated = false;
+        }
+        if (passed) { mg += PASSED_MG[rr]; eg += PASSED_EG[rr]; }
+        if (isolated) { mg -= 10; eg -= 15; }
+        if ((c ? bCnt[col] : wCnt[col]) > 1) { mg -= 10; eg -= 18; }
+      } else if (t === KING) {
+        mg = KING_MG[idx]; eg = KING_EG[idx];
+        // štit od pešaka ispred rokiranog kralja
+        if ((c ? row === 0 : row === 7) && (col <= 2 || col >= 5)) {
+          var dir = c ? 16 : -16;
+          for (f = -1; f <= 1; f++) {
+            var s1 = sq + dir + f, s2 = sq + 2 * dir + f;
+            if (!(s1 & 0x88) && b[s1] === (PAWN | c)) mg += 12;
+            else if (!(s2 & 0x88) && b[s2] === (PAWN | c)) mg += 6;
+          }
+        }
+      } else {
+        mg = VALUE[t] + PST[t][idx]; eg = VALUE[t] + PST[t][idx];
+        if (t === BISHOP) { if (c) bish1++; else bish0++; }
+        if (t === ROOK) {
+          var own = c ? bCnt[col] : wCnt[col], opp = c ? wCnt[col] : bCnt[col];
+          if (!own && !opp) { mg += 20; eg += 10; } else if (!own) { mg += 10; eg += 5; }
+        }
+        if (c) mat1 += VALUE[t]; else mat0 += VALUE[t];
+      }
+      if (c) { mg1 += mg; eg1 += eg; } else { mg0 += mg; eg0 += eg; }
+    }
+    if (bish0 >= 2) { mg0 += 30; eg0 += 50; }
+    if (bish1 >= 2) { mg1 += 30; eg1 += 50; }
+    if (phase > 24) phase = 24;
+    var score = (((mg0 - mg1) * phase + (eg0 - eg1) * (24 - phase)) / 24) | 0;
+    // završnica: potisni protivničkog kralja ka ivici
+    if (phase <= 6 && Math.abs(mat0 - mat1) >= 300) {
+      var winW = mat0 > mat1, lk = pos.kings[winW ? 1 : 0], wk = pos.kings[winW ? 0 : 1];
+      var lr = lk >> 4, lc = lk & 7;
+      var centerDist = Math.max(3 - lr, lr - 4) + Math.max(3 - lc, lc - 4);
+      var kd = Math.abs(lr - (wk >> 4)) + Math.abs(lc - (wk & 7));
+      var mop = centerDist * 10 + (14 - kd) * 4;
+      score += winW ? mop : -mop;
+    }
+    score += pos.turn ? -10 : 10; // tempo
+    return pos.turn ? -score : score;
+  }
+
+  // ============================================================ knjiga otvaranja
+  var BOOK = [
+    ['e2e4', 'Kraljev pešak'],
+    ['e2e4 e7e5', 'Otvorena partija'],
+    ['e2e4 e7e5 g1f3 b8c6 f1c4', 'Italijanska partija'],
+    ['e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3', 'Đuoko pjanisimo'],
+    ['e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8e7', 'Odbrana dva konja'],
+    ['e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7', 'Španska partija'],
+    ['e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4', 'Škotska partija'],
+    ['e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4', 'Petrovljeva odbrana'],
+    ['e2e4 e7e5 b1c3 g8f6', 'Bečka partija'],
+    ['e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 'Sicilijanska odbrana, Najdorf'],
+    ['e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3', 'Sicilijanska odbrana'],
+    ['e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4', 'Sicilijanska odbrana'],
+    ['e2e4 e7e6 d2d4 d7d5 b1c3 g8f6', 'Francuska odbrana'],
+    ['e2e4 e7e6 d2d4 d7d5 e4e5 c7c5', 'Francuska odbrana, varijanta napredovanja'],
+    ['e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5', 'Karo-Kan odbrana'],
+    ['e2e4 d7d5 e4d5 d8d5 b1c3 d5a5', 'Skandinavska odbrana'],
+    ['e2e4 d7d6 d2d4 g8f6 b1c3 g7g6', 'Pirceva odbrana'],
+    ['d2d4', 'Damin pešak'],
+    ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6', 'Odbijeni damin gambit'],
+    ['d2d4 d7d5 c2c4 c7c6 g1f3 g8f6', 'Slovenska odbrana'],
+    ['d2d4 d7d5 c2c4 d5c4 g1f3 g8f6 e2e3', 'Primljeni damin gambit'],
+    ['d2d4 d7d5 c1f4 g8f6 e2e3 e7e6 g1f3', 'Londonski sistem'],
+    ['d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6', 'Kraljeva indijska odbrana'],
+    ['d2d4 g8f6 c2c4 e7e6 b1c3 f8b4', 'Nimcovičeva indijska odbrana'],
+    ['d2d4 g8f6 c2c4 e7e6 g1f3 b7b6', 'Damina indijska odbrana'],
+    ['d2d4 g8f6 c2c4 c7c5 d4d5 b7b5', 'Volški gambit'],
+    ['c2c4 e7e5 b1c3 g8f6 g1f3 b8c6', 'Engleska partija'],
+    ['c2c4 g8f6 b1c3 e7e6', 'Engleska partija'],
+    ['g1f3 d7d5 g2g3 g8f6 f1g2', 'Retijeva partija']
+  ];
+
+  function isPrefix(a, b) { // a je prefiks niza b
+    if (a.length > b.length) return false;
+    for (var k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
+    return true;
+  }
+
+  /** {name, next:[uci]} za niz poteza, ili null kada je partija izašla iz knjige. */
+  function bookInfo(moves) {
+    var next = [], name = null, nameLen = 0, inBook = false, k;
+    for (k = 0; k < BOOK.length; k++) {
+      var lm = BOOK[k][0].split(' ');
+      if (isPrefix(moves, lm)) {
+        inBook = true;
+        if (lm.length > moves.length && next.indexOf(lm[moves.length]) < 0) next.push(lm[moves.length]);
+      }
+      if (isPrefix(lm, moves) && lm.length > nameLen) { name = BOOK[k][1]; nameLen = lm.length; }
+    }
+    // ako sve linije kojima partija ide nose isto ime, to je već prepoznatljivo otvaranje
+    var ahead = [];
+    for (k = 0; k < BOOK.length; k++) {
+      if (moves.length >= 2 && isPrefix(moves, BOOK[k][0].split(' ')) && ahead.indexOf(BOOK[k][1]) < 0) ahead.push(BOOK[k][1]);
+    }
+    if (ahead.length === 1) name = ahead[0];
+    return inBook ? { name: name, next: next } : null;
+  }
+
+  // =================================================================== Engine
+  var LEVELS = [
+    { id: 0, name: 'Amater',      depth: 2,  noise: 220, blunder: 0.15, book: false },
+    { id: 1, name: 'Rekreativac', depth: 3,  noise: 50,  blunder: 0.03, book: true },
+    { id: 2, name: 'Ekspert',     depth: 7,  time: 1300, book: true },
+    { id: 3, name: 'Velemajstor', depth: 40, time: 3500, book: true }
+  ];
+
+  function Engine() {
+    this.size = 1 << 18; this.mask = this.size - 1;
+    this.ttKey = new Int32Array(this.size); this.ttMove = new Int32Array(this.size);
+    this.ttScore = new Int32Array(this.size); this.ttDepth = new Int8Array(this.size); this.ttFlag = new Int8Array(this.size);
+    this.hist = new Int32Array(16 * 128);
+    this.killers = new Int32Array(256);
+    this.rootMoves = null;
+  }
+
+  Engine.prototype.ttStore = function (pos, depth, flag, score, move, ply) {
+    var i = pos.h1 & this.mask;
+    if (score > MATE - 500) score += ply; else if (score < -MATE + 500) score -= ply;
+    this.ttKey[i] = pos.h2; this.ttDepth[i] = depth; this.ttFlag[i] = flag; this.ttScore[i] = score; this.ttMove[i] = move;
+  };
+
+  Engine.prototype.orderScores = function (pos, moves, ttMove, ply) {
+    var b = pos.b, sc = new Int32Array(moves.length), k, m, to, v;
+    for (k = 0; k < moves.length; k++) {
+      m = moves[k]; to = (m >> 7) & 127; v = b[to];
+      if (m === ttMove) sc[k] = 2000000;
+      else if (v || (m >>> 17) & FL_EP) sc[k] = 1000000 + VALUE[(v & 7) || PAWN] * 10 - (b[m & 127] & 7);
+      else if (((m >> 14) & 7) === QUEEN) sc[k] = 900000;
+      else if (m === this.killers[ply * 2]) sc[k] = 800000;
+      else if (m === this.killers[ply * 2 + 1]) sc[k] = 790000;
+      else sc[k] = this.hist[b[m & 127] * 128 + to];
+    }
+    return sc;
+  };
+
+  function pickNext(moves, sc, k) {
+    var best = k, j;
+    for (j = k + 1; j < moves.length; j++) if (sc[j] > sc[best]) best = j;
+    if (best !== k) {
+      var tm = moves[k]; moves[k] = moves[best]; moves[best] = tm;
+      var ts = sc[k]; sc[k] = sc[best]; sc[best] = ts;
+    }
+    return moves[k];
+  }
+
+  Engine.prototype.qsearch = function (pos, alpha, beta, ply) {
+    if ((++this.nodes & 2047) === 0 && Date.now() > this.deadline) this.stop = true;
+    if (this.stop) return 0;
+    var stand = evaluate(pos);
+    if (stand >= beta) return stand;
+    if (stand > alpha) alpha = stand;
+    if (ply > 64) return stand;
+    var moves = pos.pseudo(true), sc = this.orderScores(pos, moves, 0, ply), us = pos.turn, k, m, s;
+    for (k = 0; k < moves.length; k++) {
+      m = pickNext(moves, sc, k);
+      var victim = pos.b[(m >> 7) & 127] & 7;
+      if (!((m >> 14) & 7) && stand + VALUE[victim || PAWN] + 200 < alpha) continue;
+      pos.make(m);
+      if (pos.attacked(pos.kings[us ? 1 : 0], pos.turn)) { pos.undo(); continue; }
+      s = -this.qsearch(pos, -beta, -alpha, ply + 1);
+      pos.undo();
+      if (this.stop) return 0;
+      if (s > alpha) { if (s >= beta) return s; alpha = s; }
+    }
+    return alpha;
+  };
+
+  Engine.prototype.search = function (pos, depth, alpha, beta, ply, allowNull) {
+    if ((++this.nodes & 2047) === 0 && Date.now() > this.deadline) this.stop = true;
+    if (this.stop) return 0;
+    var inCheck = pos.inCheck();
+    if (ply > 0) {
+      if (pos.half >= 100 || pos.repetitions() > 0 || pos.insufficient()) return 0;
+      if (alpha < -MATE + ply) alpha = -MATE + ply;
+      if (beta > MATE - ply - 1) beta = MATE - ply - 1;
+      if (alpha >= beta) return alpha;
+    }
+    if (inCheck && ply < 60) depth++;
+    if (depth <= 0) return this.qsearch(pos, alpha, beta, ply);
+
+    var idx = pos.h1 & this.mask, ttMove = 0;
+    if (this.ttKey[idx] === pos.h2) {
+      ttMove = this.ttMove[idx];
+      if (ply > 0 && this.ttDepth[idx] >= depth) {
+        var ts = this.ttScore[idx], f = this.ttFlag[idx];
+        if (ts > MATE - 500) ts -= ply; else if (ts < -MATE + 500) ts += ply;
+        if (f === 1 || (f === 2 && ts >= beta) || (f === 3 && ts <= alpha)) return ts;
+      }
+    }
+    var isPv = beta - alpha > 1;
+    if (allowNull && !isPv && !inCheck && depth >= 3 && ply > 0 && pos.hasPieces(pos.turn) && evaluate(pos) >= beta) {
+      pos.makeNull();
+      var ns = -this.search(pos, depth - 3, -beta, -beta + 1, ply + 1, false);
+      pos.undoNull();
+      if (this.stop) return 0;
+      if (ns >= beta && ns < MATE - 500) return beta;
+    }
+
+    var moves = pos.pseudo(false);
+    if (ply === 0 && this.rootMoves) moves = moves.filter(function (m) { return this.rootMoves.indexOf(m) >= 0; }, this);
+    var sc = this.orderScores(pos, moves, ttMove, ply);
+    var best = -INF, bestMove = 0, legal = 0, origAlpha = alpha, us = pos.turn, k, m, s;
+    for (k = 0; k < moves.length; k++) {
+      m = pickNext(moves, sc, k);
+      var isCap = pos.b[(m >> 7) & 127] || ((m >>> 17) & FL_EP), isPromo = (m >> 14) & 7;
+      pos.make(m);
+      if (pos.attacked(pos.kings[us ? 1 : 0], pos.turn)) { pos.undo(); continue; }
+      legal++;
+      if (legal === 1) s = -this.search(pos, depth - 1, -beta, -alpha, ply + 1, true);
+      else {
+        var red = 0;
+        if (depth >= 3 && legal > 4 && !isCap && !isPromo && !inCheck && !pos.inCheck()) red = legal > 12 ? 2 : 1;
+        s = -this.search(pos, depth - 1 - red, -alpha - 1, -alpha, ply + 1, true);
+        if (s > alpha && !this.stop) s = -this.search(pos, depth - 1, -beta, -alpha, ply + 1, true);
+      }
+      pos.undo();
+      if (this.stop) return 0;
+      if (s > best) {
+        best = s; bestMove = m;
+        if (ply === 0) { this.rootBest = m; this.rootScore = s; }
+        if (s > alpha) {
+          alpha = s;
+          if (s >= beta) {
+            if (!isCap) {
+              if (this.killers[ply * 2] !== m) { this.killers[ply * 2 + 1] = this.killers[ply * 2]; this.killers[ply * 2] = m; }
+              this.hist[pos.b[m & 127] * 128 + ((m >> 7) & 127)] += depth * depth;
+            }
+            break;
+          }
+        }
+      }
+    }
+    if (!legal) return inCheck ? -MATE + ply : 0;
+    this.ttStore(pos, depth, best >= beta ? 2 : best > origAlpha ? 1 : 3, best, bestMove, ply);
+    return best;
+  };
+
+  /** Iterativno produbljivanje. Vraća {move, score, depth}. */
+  Engine.prototype.think = function (pos, maxDepth, timeMs) {
+    var start = Date.now(), d, s, k, res = { move: 0, score: 0, depth: 0 };
+    this.nodes = 0; this.stop = false; this.deadline = start + (timeMs || 1e9);
+    this.killers.fill(0);
+    for (k = 0; k < this.hist.length; k++) this.hist[k] >>= 2;
+    for (d = 1; d <= maxDepth; d++) {
+      this.rootBest = 0;
+      s = this.search(pos, d, -INF, INF, 0, false);
+      if (this.stop) break;
+      res = { move: this.rootBest, score: s, depth: d };
+      if (Math.abs(s) > MATE - 200 && d >= MATE - Math.abs(s) + 1) break;
+      if (timeMs && Date.now() - start > timeMs * 0.45) break;
+    }
+    if (!res.move) { var ms = pos.moves(); res.move = ms[0] || 0; }
+    return res;
+  };
+
+  /** Glavna varijanta iz transpozicione tabele (niz uci poteza). */
+  Engine.prototype.pv = function (pos, maxLen) {
+    var out = [], made = 0;
+    while (out.length < (maxLen || 6)) {
+      var idx = pos.h1 & this.mask;
+      if (this.ttKey[idx] !== pos.h2 || !this.ttMove[idx]) break;
+      var m = this.ttMove[idx], ms = pos.moves();
+      if (ms.indexOf(m) < 0) break;
+      out.push(pos.uci(m)); pos.make(m); made++;
+    }
+    while (made--) pos.undo();
+    return out;
+  };
+
+  /** Tačna ocena svakog legalnog poteza na zadatoj dubini (za slabije nivoe). */
+  Engine.prototype.scoreAll = function (pos, depth) {
+    var ms = pos.moves(), out = [], k;
+    this.stop = false; this.deadline = Date.now() + 1e9; this.nodes = 0;
+    for (k = 0; k < ms.length; k++) {
+      pos.make(ms[k]);
+      out.push({ m: ms[k], s: -this.search(pos, depth - 1, -INF, INF, 1, true) });
+      pos.undo();
+    }
+    out.sort(function (a, b) { return b.s - a.s; });
+    return out;
+  };
+
+  /** Potez računara za dati nivo. */
+  Engine.prototype.play = function (pos, levelId, history) {
+    var L = LEVELS[levelId] || LEVELS[1];
+    if (L.book && history.length < 12) {
+      var bi = bookInfo(history);
+      if (bi && bi.next.length) {
+        var bu = bi.next[Math.floor(Math.random() * bi.next.length)], bm = pos.findUci(bu);
+        if (bm) return { move: bu, score: 0, best: 0, book: true };
+      }
+    }
+    if (L.noise) {
+      var all = this.scoreAll(pos, L.depth), pick = all[0];
+      if (Math.random() < L.blunder) {
+        var ok = all.filter(function (x) { return x.s > -MATE + 500; });
+        pick = ok[Math.floor(Math.random() * ok.length)] || all[0];
+      } else {
+        var bestNoisy = -Infinity;
+        all.forEach(function (x) {
+          var v = x.s + (Math.random() * 2 - 1) * L.noise;
+          if (x.s > MATE - 500) v += 5000; // mat uvek vidi
+          if (v > bestNoisy) { bestNoisy = v; pick = x; }
+        });
+      }
+      return { move: pos.uci(pick.m), score: pick.s, best: all[0].s };
+    }
+    var r = this.think(pos, L.depth, L.time);
+    return { move: pos.uci(r.move), score: r.score, best: r.score, depth: r.depth };
+  };
+
+  /** Analiza za mentora: najbolji potez i ocena odigranog poteza. */
+  Engine.prototype.analyze = function (pos, playedUci, timeMs) {
+    var r = this.think(pos, 12, timeMs || 800);
+    var out = { best: pos.uci(r.move), bestScore: r.score, depth: r.depth, pvBest: this.pv(pos, 6) };
+    if (playedUci) {
+      var pm = pos.findUci(playedUci);
+      if (pm === r.move) { out.playedScore = r.score; out.pvPlayed = out.pvBest.slice(1); }
+      else {
+        this.stop = false; this.deadline = Date.now() + (timeMs || 800) * 3; this.rootMoves = [pm];
+        var s = this.search(pos, Math.max(1, r.depth), -INF, INF, 0, false);
+        this.rootMoves = null;
+        if (this.stop) { // rezervna, plića provera
+          this.stop = false; this.deadline = Date.now() + 1e9; this.rootMoves = [pm];
+          s = this.search(pos, 2, -INF, INF, 0, false); this.rootMoves = null;
+        }
+        out.playedScore = Math.min(s, r.score);
+        pos.make(pm); out.pvPlayed = this.pv(pos, 5); pos.undo();
+      }
+    }
+    return out;
+  };
+
+  /** Ulazna tačka za Worker i za rezervni rad u glavnoj niti. */
+  function handle(engine, req) {
+    var pos = new Chess(req.startFen || START_FEN), k;
+    for (k = 0; k < req.moves.length; k++) pos.make(pos.findUci(req.moves[k]));
+    if (req.type === 'play') return engine.play(pos, req.level, req.moves);
+    if (req.type === 'analyze') return engine.analyze(pos, req.played, req.timeMs);
+    throw new Error('Nepoznat zahtev: ' + req.type);
+  }
+
+  return {
+    PAWN: PAWN, KNIGHT: KNIGHT, BISHOP: BISHOP, ROOK: ROOK, QUEEN: QUEEN, KING: KING,
+    WHITE: WHITE, BLACK: BLACK, START_FEN: START_FEN, VALUE: VALUE, MATE: MATE, LEVELS: LEVELS,
+    FL_EP: FL_EP, FL_CASTLE: FL_CASTLE,
+    sqName: sqName, sqFromName: sqFromName, mFrom: mFrom, mTo: mTo, mPromo: mPromo, mFlags: mFlags,
+    Chess: Chess, Engine: Engine, evaluate: evaluate, bookInfo: bookInfo, handle: handle
+  };
+})();
+
+</script>
+<script>/*
+ * services.js — infrastruktura: trajno čuvanje i šahovski engine.
+ *
+ * Sve implementacije engine-a imaju isti interfejs:
+ *   request({type:'play',    startFen, moves, level})        -> {move, score, best, book?}
+ *   request({type:'analyze', startFen, moves, played?, timeMs}) -> {best, bestScore, playedScore, pvBest, pvPlayed, depth}
+ * Ocene su u stotinkama pešaka iz ugla strane na potezu; mat je ±(Core.MATE - broj polupoteza).
+ */
+
+/** Siguran omotač oko localStorage (u nekim okruženjima nije dostupan). */
+var Store = {
+  get: function (key, fallback) {
+    try { var v = localStorage.getItem('sah.' + key); return v ? JSON.parse(v) : fallback; }
+    catch (e) { return fallback; }
+  },
+  set: function (key, value) {
+    try { localStorage.setItem('sah.' + key, JSON.stringify(value)); } catch (e) { /* nema trajnog čuvanja */ }
+  }
+};
+
+// ======================================================================= Stockfish
+/**
+ * Stockfish 19 (WASM, jedna nit) koji govori UCI protokolom kroz Web Worker.
+ * Fajlove učitavamo iz glavne niti pa pravimo blob URL-ove — tako radi isto
+ * u pregledaču i u Android WebView-u (gde fajlove servira aplikacija).
+ */
+function StockfishEngine(worker) {
+  this.name = 'Stockfish 19';
+  this.worker = worker;
+  this.listener = null;
+  this.queue = Promise.resolve();
+  var self = this;
+  worker.onmessage = function (e) { if (self.listener) self.listener(String(e.data)); };
+}
+
+// Snaga po nivou: Skill Level (0–20) i vreme razmišljanja
+StockfishEngine.LEVELS = [
+  { skill: 0,  ms: 80 },     // Amater
+  { skill: 6,  ms: 250 },    // Rekreativac
+  { skill: 13, ms: 800 },    // Ekspert
+  { skill: 20, ms: 2000 }    // Velemajstor
+];
+
+StockfishEngine.load = function (jsUrl, wasmUrl) {
+  if (typeof WebAssembly !== 'object') return Promise.reject(new Error('Nema WebAssembly podrške'));
+  function get(url, kind) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ': ' + r.status); return r[kind](); });
+  }
+  return Promise.all([get(jsUrl, 'text'), get(wasmUrl, 'arrayBuffer')]).then(function (files) {
+    var wasm = URL.createObjectURL(new Blob([files[1]], { type: 'application/wasm' }));
+    var js = URL.createObjectURL(new Blob([files[0]], { type: 'application/javascript' }));
+    // Stockfish.js čita adresu .wasm fajla iz hash dela adrese workera
+    var engine = new StockfishEngine(new Worker(js + '#' + encodeURIComponent(wasm)));
+    return engine._handshake().then(function () { return engine; });
+  });
+};
+
+StockfishEngine.prototype._send = function (cmd) { this.worker.postMessage(cmd); };
+
+/** Šalje komande i čeka liniju koja zadovoljava `done`; skuplja sve linije. */
+StockfishEngine.prototype._until = function (cmds, done, timeoutMs) {
+  var self = this;
+  return new Promise(function (resolve, reject) {
+    var lines = [];
+    var timer = setTimeout(function () { self.listener = null; reject(new Error('Stockfish ne odgovara')); }, timeoutMs || 20000);
+    self.listener = function (line) {
+      lines.push(line);
+      if (done(line)) { clearTimeout(timer); self.listener = null; resolve(lines); }
+    };
+    cmds.forEach(function (c) { self._send(c); });
+  });
+};
+
+StockfishEngine.prototype._handshake = function () {
+  var self = this;
+  return this._until(['uci'], function (l) { return l === 'uciok'; }, 15000).then(function () {
+    return self._until(['setoption name Hash value 16', 'isready'], function (l) { return l === 'readyok'; });
+  });
+};
+
+/** Jedna pretraga. Vraća {move, score, pv, depth} iz ugla strane na potezu. */
+StockfishEngine.prototype._go = function (req, extraMoves, ms, skill) {
+  var moves = req.moves.concat(extraMoves || []);
+  var pos = req.startFen === Core.START_FEN || !req.startFen ? 'position startpos' : 'position fen ' + req.startFen;
+  if (moves.length) pos += ' moves ' + moves.join(' ');
+  return this._until([
+    'setoption name Skill Level value ' + skill,
+    pos,
+    'go movetime ' + Math.round(ms)
+  ], function (l) { return l.indexOf('bestmove') === 0; }, ms + 20000).then(StockfishEngine.parse);
+};
+
+StockfishEngine.parse = function (lines) {
+  var res = { move: null, score: 0, pv: [], depth: 0 };
+  lines.forEach(function (l) {
+    if (l.indexOf('info ') === 0 && l.indexOf(' score ') > 0 && l.indexOf('bound') < 0) {
+      var t = l.split(' '), i = t.indexOf('score');
+      if (i < 0) return;
+      var v = +t[i + 2];
+      res.score = t[i + 1] === 'mate' ? (v > 0 ? Core.MATE - (2 * v - 1) : -Core.MATE + 2 * -v) : v;
+      res.depth = +t[t.indexOf('depth') + 1];
+      if (t.indexOf('pv') > 0) res.pv = t.slice(t.indexOf('pv') + 1);
+    } else if (l.indexOf('bestmove') === 0) {
+      var bm = l.split(' ')[1];
+      res.move = bm && bm !== '(none)' ? bm : null;
+    }
+  });
+  return res;
+};
+
+/** Zahtevi se izvršavaju jedan po jedan (engine ima jedno stanje). */
+StockfishEngine.prototype.request = function (req) {
+  var self = this;
+  var run = function () { return req.type === 'play' ? self._play(req) : self._analyze(req); };
+  var p = this.queue.then(run, run);
+  this.queue = p.catch(function () {});
+  return p;
+};
+
+StockfishEngine.prototype._analyze = function (req) {
+  var self = this, ms = req.timeMs || 700;
+  return this._go(req, [], ms, 20).then(function (best) {
+    var out = { best: best.move, bestScore: best.score, depth: best.depth, pvBest: best.pv };
+    if (!req.played) return out;
+    if (req.played === best.move) {
+      out.playedScore = best.score; out.pvPlayed = best.pv.slice(1);
+      return out;
+    }
+    return self._go(req, [req.played], ms * 0.7, 20).then(function (after) {
+      out.playedScore = Math.min(-after.score, best.score);
+      out.pvPlayed = after.move ? [after.move].concat(after.pv.slice(1)) : [];
+      return out;
+    });
+  });
+};
+
+StockfishEngine.prototype._play = function (req) {
+  var self = this, L = StockfishEngine.LEVELS[req.level] || StockfishEngine.LEVELS[1];
+  var book = bookMove(req);
+  if (book) return Promise.resolve(book);
+  if (L.skill >= 20) {
+    return this._go(req, [], L.ms, 20).then(function (r) { return { move: r.move, score: r.score, best: r.score }; });
+  }
+  // Slabiji nivo: prvo pun pogled (da mentor zna kad protivnik pogreši), pa potez oslabljenom snagom
+  return this._go(req, [], 250, 20).then(function (full) {
+    return self._go(req, [], L.ms, L.skill).then(function (weak) {
+      if (weak.move === full.move) return { move: weak.move, score: full.score, best: full.score };
+      return self._go(req, [weak.move], 200, 20).then(function (after) {
+        return { move: weak.move, score: -after.score, best: full.score };
+      });
+    });
+  });
+};
+
+/** Nasumičan potez iz knjige otvaranja (raznovrsnost u prvim potezima). */
+function bookMove(req) {
+  if (req.level < 1 || req.moves.length >= 12) return null;
+  var bi = Core.bookInfo(req.moves);
+  if (!bi || !bi.next.length) return null;
+  return { move: bi.next[Math.floor(Math.random() * bi.next.length)], score: 0, best: 0, book: true };
+}
+
+// =================================================================== rezervni engine
+/**
+ * Ugrađeni engine (core.js) u Web Workeru — koristi se samo ako Stockfish
+ * ne može da se pokrene (npr. vrlo star WebView bez WebAssembly podrške).
+ */
+function BuiltinEngine(coreSource) {
+  this.name = 'ugrađeni engine';
+  this.pending = {};
+  this.nextId = 1;
+  this.worker = null;
+  try {
+    var src = coreSource + '\nvar engine = new Core.Engine();\n' +
+      'onmessage = function (e) { var d = e.data, r; try { r = Core.handle(engine, d); } catch (err) { r = { error: String(err) }; } r.id = d.id; postMessage(r); };';
+    this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+    var self = this;
+    this.worker.onmessage = function (e) { self._resolve(e.data); };
+  } catch (e) { this.worker = null; }
+  if (!this.worker) this.local = new Core.Engine();
+}
+
+BuiltinEngine.prototype._resolve = function (data) {
+  var p = this.pending[data.id];
+  if (!p) return;
+  delete this.pending[data.id];
+  if (data.error) p.reject(new Error(data.error)); else p.resolve(data);
+};
+
+BuiltinEngine.prototype.request = function (req) {
+  var self = this;
+  req.id = this.nextId++;
+  return new Promise(function (resolve, reject) {
+    self.pending[req.id] = { resolve: resolve, reject: reject };
+    if (self.worker) { self.worker.postMessage(req); return; }
+    setTimeout(function () {
+      var r;
+      try { r = Core.handle(self.local, req); } catch (err) { r = { error: String(err) }; }
+      r.id = req.id; self._resolve(r);
+    }, 30);
+  });
+};
+
+// ======================================================================= fabrika
+/**
+ * Engine koji aplikacija koristi: Stockfish kad god je moguće, inače ugrađeni.
+ * Zahtevi poslati pre nego što se Stockfish učita čekaju u redu.
+ */
+function EngineService(coreSource) {
+  var self = this;
+  this.name = 'Stockfish 19 (učitava se…)';
+  this.ready = StockfishEngine.load('stockfish.js', 'stockfish.wasm')
+    .catch(function (err) {
+      if (window.console) console.warn('Stockfish nije dostupan, koristim ugrađeni engine:', err);
+      return new BuiltinEngine(coreSource);
+    })
+    .then(function (engine) { self.name = engine.name; return engine; });
+}
+
+EngineService.prototype.request = function (req) {
+  return this.ready.then(function (engine) { return engine.request(req); });
+};
+
+/*
+ * board-view.js — prikaz table (prezentaciona komponenta).
+ * Ne zna ništa o pravilima ni o toku partije; samo crta ono što dobije i javlja dodire.
+ */
+function BoardView(root, onSquareTap) {
+  this.root = root;
+  this.flipped = false;
+  this.cells = [];
+  this.grid = document.createElement('div');
+  this.grid.className = 'grid';
+  this.overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  this.overlay.setAttribute('viewBox', '0 0 8 8');
+  this.overlay.setAttribute('class', 'arrows');
+  this.badge = document.createElement('div');
+  this.badge.className = 'badge hidden';
+  root.appendChild(this.grid); root.appendChild(this.overlay); root.appendChild(this.badge);
+
+  for (var i = 0; i < 64; i++) {
+    var c = document.createElement('div');
+    this.grid.appendChild(c);
+    this.cells.push(c);
+  }
+  var self = this;
+  this.grid.addEventListener('click', function (e) {
+    var cell = e.target.closest('[data-sq]');
+    if (cell) onSquareTap(+cell.dataset.sq);
+  });
+}
+
+/** Vektorska figura iz SVG sprajta (pieces.svg). color: 'w' ili 'b'. */
+BoardView.piece = function (type, color, cls) {
+  return '<svg class="pc ' + color + (cls ? ' ' + cls : '') + '" viewBox="0 0 45 45" aria-hidden="true"><use href="#p' + type + '"/></svg>';
+};
+
+/** Pozicija ćelije (0..63, gore-levo) za 0x88 polje. */
+BoardView.prototype.cellIndex = function (sq) {
+  var row = sq >> 4, col = sq & 7;
+  return this.flipped ? (7 - row) * 8 + (7 - col) : row * 8 + col;
+};
+
+/**
+ * @param state {board:Int8Array, selected, targets:[sq], last:{from,to}, check:sq, focus:sq, danger:[sq]}
+ */
+BoardView.prototype.render = function (state) {
+  var b = state.board, targets = state.targets || [];
+  for (var row = 0; row < 8; row++) {
+    for (var col = 0; col < 8; col++) {
+      var sq = row * 16 + col, cell = this.cells[this.cellIndex(sq)], p = b[sq];
+      var cls = 'sq ' + (((row + col) & 1) ? 'dark' : 'light');
+      if (state.last && (sq === state.last.from || sq === state.last.to)) cls += state.lastClass ? ' ' + state.lastClass : ' last';
+      if (sq === state.selected) cls += ' sel';
+      if (sq === state.check) cls += ' check';
+      if (sq === state.focus) cls += ' focus';
+      if (state.danger && state.danger.indexOf(sq) >= 0) cls += ' danger';
+      if (targets.indexOf(sq) >= 0) cls += (p ? ' cap' : ' dot') + (state.risky && state.risky.indexOf(sq) >= 0 ? ' risky' : '');
+      if (state.oppDots && state.oppDots.indexOf(sq) >= 0) cls += ' odot';
+      if (state.oppHits && state.oppHits.indexOf(sq) >= 0) cls += ' ohit';
+      if (sq === state.oppSel) cls += ' osel';
+      var mt = state.mate;
+      if (mt) {
+        if (mt.checkers.indexOf(sq) >= 0) cls += ' mchk';
+        else if (mt.guards[sq]) cls += ' mguard';
+        if (mt.blockers.indexOf(sq) >= 0) cls += ' mblock';
+        if (mt.escapes.indexOf(sq) >= 0) cls += ' mesc';
+      }
+      cell.className = cls;
+      cell.dataset.sq = sq;
+      var html = p ? BoardView.piece(p & 7, (p & 8) ? 'b' : 'w') : '';
+      var showRank = this.flipped ? col === 7 : col === 0, showFile = this.flipped ? row === 0 : row === 7;
+      if (showRank) html += '<i class="cr">' + (8 - row) + '</i>';
+      if (showFile) html += '<i class="cf">' + 'abcdefgh'[col] + '</i>';
+      cell.innerHTML = html;
+    }
+  }
+};
+
+BoardView.prototype._center = function (sq) {
+  var i = this.cellIndex(sq);
+  return { x: (i % 8) + 0.5, y: Math.floor(i / 8) + 0.5 };
+};
+
+/** Strelica (npr. pomoć ili najbolji potez). */
+BoardView.prototype.arrow = function (from, to, color) {
+  this.overlay.innerHTML = '';
+  if (from == null) return;
+  var a = this._center(from), b = this._center(to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  var ux = dx / len, uy = dy / len, hx = b.x - ux * 0.38, hy = b.y - uy * 0.38;
+  var px = -uy * 0.22, py = ux * 0.22;
+  var ns = 'http://www.w3.org/2000/svg';
+  var line = document.createElementNS(ns, 'line');
+  line.setAttribute('x1', a.x); line.setAttribute('y1', a.y); line.setAttribute('x2', hx); line.setAttribute('y2', hy);
+  line.setAttribute('stroke', color); line.setAttribute('stroke-width', 0.17); line.setAttribute('stroke-linecap', 'round');
+  var head = document.createElementNS(ns, 'polygon');
+  head.setAttribute('points', [b.x - ux * 0.1, b.y - uy * 0.1, hx + px, hy + py, hx - px, hy - py].join(' '));
+  head.setAttribute('fill', color);
+  this.overlay.appendChild(line); this.overlay.appendChild(head);
+  this.overlay.style.opacity = 0.85;
+};
+
+/** Figura na polju `to` animirano "klizi" sa polja `from` (posle render-a). */
+BoardView.prototype.slide = function (from, to) {
+  var fi = this.cellIndex(from), ti = this.cellIndex(to), cell = this.cells[ti], pc = cell.querySelector('.pc');
+  if (!pc) return;
+  var w = cell.offsetWidth, dx = ((fi % 8) - (ti % 8)) * w, dy = (Math.floor(fi / 8) - Math.floor(ti / 8)) * w;
+  pc.style.transition = 'none';
+  pc.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  pc.style.zIndex = 5;
+  void pc.getBoundingClientRect();
+  pc.style.transition = 'transform .55s cubic-bezier(.3,.7,.3,1)';
+  pc.style.transform = '';
+};
+
+/** Oznaka ocene poteza u uglu polja (kao na velikim šahovskim sajtovima). */
+BoardView.prototype.mark = function (sq, sym, color) {
+  if (sq == null) { this.badge.className = 'badge hidden'; return; }
+  var i = this.cellIndex(sq);
+  this.badge.textContent = sym;
+  this.badge.style.background = color;
+  this.badge.style.left = ((i % 8) + 1) * 12.5 + '%';
+  this.badge.style.top = Math.floor(i / 8) * 12.5 + '%';
+  this.badge.className = 'badge';
+};
+
+/*
+ * mentor.js — ocena poteza i objašnjenja na srpskom.
+ * Čiste funkcije: primaju poziciju (Core.Chess) i rezultat analize engine-a, vraćaju tekst.
+ */
+var Mentor = (function (Core) {
+  'use strict';
+  var P = Core.PAWN, N = Core.KNIGHT, B = Core.BISHOP, R = Core.ROOK, Q = Core.QUEEN, K = Core.KING;
+  var NOM = ['', 'pešak', 'konj', 'lovac', 'top', 'dama', 'kralj'];
+  var INS = ['', 'pešakom', 'konjem', 'lovcem', 'topom', 'damom', 'kraljem'];   // instrumental: "uzimaš konjem"
+  var ACC = ['', 'pešaka', 'konja', 'lovca', 'topa', 'damu', 'kralja'];
+  var VAL = [0, 1, 3, 3, 5, 9, 100];
+  // Rod: samo je dama ženskog roda
+  function fem(t) { return t === Q; }
+  function adjN(stem, t) { return fem(t) ? stem + 'a' : stem; }          // napadnut / napadnuta
+  function adjA(stem, t) { return fem(t) ? stem + 'u' : stem + 'og'; }   // napadnutog / napadnutu
+  function tvojN(t) { return (fem(t) ? 'tvoja ' : 'tvoj ') + NOM[t]; }
+  function tvojA(t) { return (fem(t) ? 'tvoju ' : 'tvog ') + ACC[t]; }
+  function njega(t) { return fem(t) ? 'je' : 'ga'; }
+  var MATE = Core.MATE;
+  var sq = Core.sqName;
+
+  // Kategorije ocena (kao na velikim šahovskim sajtovima)
+  var CLASSES = {
+    brilliant:  { label: 'Briljantan potez', sym: '!!', color: '#1baca6', good: true },
+    best:       { label: 'Najbolji potez',   sym: '★',  color: '#7fa650', good: true },
+    excellent:  { label: 'Odličan potez',    sym: '!',  color: '#5c9ad6', good: true },
+    good:       { label: 'Dobar potez',      sym: '✓',  color: '#8fb35d', good: true },
+    book:       { label: 'Teorija',          sym: '📖', color: '#a88b6a', good: true },
+    inaccuracy: { label: 'Netačnost',        sym: '?!', color: '#e6b422', good: false },
+    mistake:    { label: 'Greška',           sym: '?',  color: '#e07b28', good: false },
+    blunder:    { label: 'Gruba greška',     sym: '??', color: '#d23c3c', good: false }
+  };
+
+  var PIECE_TIPS = {};
+  PIECE_TIPS[P] = 'Pešak ide jedno polje napred (sa početnog polja može i dva), a uzima koso, jedno polje dijagonalno. Kad stigne do poslednjeg reda, pretvara se u damu ili drugu figuru.';
+  PIECE_TIPS[N] = 'Konj (zvanično skakač) se kreće u obliku slova L: dva polja pravo pa jedno u stranu. Jedini može da preskače figure. Najjači je u centru — "konj na ivici je tužan".';
+  PIECE_TIPS[B] = 'Lovac ide dijagonalno koliko god polja želi, dok ga nešto ne zaustavi. Uvek ostaje na poljima iste boje. Voli otvorene dijagonale.';
+  PIECE_TIPS[R] = 'Top ide pravo — vodoravno ili uspravno — koliko god polja želi. Najjači je na otvorenim linijama (bez pešaka) i na sedmom redu.';
+  PIECE_TIPS[Q] = 'Dama spaja topa i lovca: ide u svim pravcima koliko god želi. Najjača je figura, zato je ne izvodi prerano — lako je napadnu slabije figure.';
+  PIECE_TIPS[K] = 'Kralj ide jedno polje u bilo kom pravcu i nikad ne sme da stane na napadnuto polje. Rokada ga sklanja na sigurno. U završnici postaje aktivna figura.';
+
+  var GREETING = 'Zdravo! Ja sam tvoj mentor. Tri zlatna pravila otvaranja: ' +
+    '1) zauzmi centar pešacima (e4, d4), 2) brzo razvij konje i lovce, 3) napravi rokadu. ' +
+    'Pre svakog poteza pitaj se: šta protivnik preti i da li su mi sve figure zaštićene? Igraj bez pomoći — tako se najbrže uči!';
+
+  // --------------------------------------------------------------- pomoćne
+  function winPct(cp) { return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); }
+  function isMateScore(s) { return Math.abs(s) > MATE - 500; }
+  function mateIn(s) { return Math.ceil((MATE - Math.abs(s)) / 2); }
+  function fmtScore(s) {
+    if (isMateScore(s)) return (s > 0 ? '+M' : '-M') + mateIn(s);
+    return (s >= 0 ? '+' : '') + (s / 100).toFixed(1);
+  }
+  function colorOf(p) { return p & 8; }
+
+  /** Da li figura na `s` gubi materijal: napadnuta, a nebranjena ili napadnuta slabijom figurom. */
+  function hangInfo(pos, s) {
+    var p = pos.b[s], t = p & 7;
+    if (!p || t === K) return null;
+    var c = colorOf(p), att = pos.attackers(s, c ^ 8);
+    if (!att.length) return null;
+    var minAtt = 100;
+    att.forEach(function (a) { minAtt = Math.min(minAtt, VAL[pos.b[a] & 7]); });
+    var defended = pos.attackers(s, c).length > 0;
+    if (!defended || minAtt < VAL[t]) return { sq: s, type: t, by: minAtt, defended: defended };
+    return null;
+  }
+
+  function hangingPieces(pos, color) {
+    var out = [], s;
+    for (s = 0; s < 128; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      if (pos.b[s] && colorOf(pos.b[s]) === color) { var h = hangInfo(pos, s); if (h) out.push(h); }
+    }
+    out.sort(function (a, b) { return VAL[b.type] - VAL[a.type]; });
+    return out;
+  }
+
+  /** Protivničke figure vredne pažnje koje figura na `s` napada. */
+  function targetsFrom(pos, s) {
+    var p = pos.b[s], c = colorOf(p), myVal = VAL[p & 7], out = [];
+    pos.attacksFrom(s).forEach(function (t) {
+      var q = pos.b[t];
+      if (!q || colorOf(q) === c) return;
+      var tt = q & 7;
+      if (tt === K || VAL[tt] > myVal || (tt !== P && !pos.attackers(t, c ^ 8).length)) out.push({ sq: t, type: tt });
+    });
+    return out;
+  }
+
+  /**
+   * Potez prostim rečima, npr. "lovac sa d3 uzima pešaka na g4, uz šah".
+   * Šahovski zapis (npr. Lxg4+) se dodaje u zagradi da bi igrač usput naučio i njega.
+   */
+  function moveWords(pos, m) {
+    var from = m & 127, to = (m >> 7) & 127, fl = m >>> 17, t = pos.b[from] & 7, promo = (m >> 14) & 7, w;
+    var san = pos.san(m), last = san.charAt(san.length - 1);
+    if (fl & Core.FL_CASTLE) w = (to & 7) === 6 ? 'mala rokada' : 'velika rokada';
+    else {
+      var cap = (fl & Core.FL_EP) ? P : (pos.b[to] & 7);
+      w = NOM[t] + ' sa ' + sq(from) + (cap ? ' uzima ' + ACC[cap] + ' na ' + sq(to) + ((fl & Core.FL_EP) ? ' (uzimanje u prolazu)' : '') : ' na ' + sq(to));
+      if (promo) w += ' i postaje ' + NOM[promo];
+    }
+    if (last === '#') w += ' — šah-mat';
+    else if (last === '+') w += ', uz šah';
+    return { words: w, san: san, say: w + ' (' + san + ')' };
+  }
+
+  /**
+   * Činjenice o potezu `m` u poziciji `pos` (pozicija se vraća nepromenjena).
+   */
+  function moveFeatures(pos, m) {
+    var from = m & 127, to = (m >> 7) & 127, fl = m >>> 17, p = pos.b[from], t = p & 7, us = colorOf(p), them = us ^ 8;
+    var mw = moveWords(pos, m);
+    var f = { from: from, to: to, type: t, san: mw.san, words: mw.words, say: mw.say };
+    f.capture = (fl & Core.FL_EP) ? P : (pos.b[to] & 7);
+    f.captureFree = f.capture && !pos.attackers(to, them).length;
+    f.castle = !!(fl & Core.FL_CASTLE);
+    f.promo = (m >> 14) & 7;
+    var ply = pos.stack.length;
+    f.opening = ply < 20;
+    var backRow = us ? 0 : 7;
+    f.develop = f.opening && (t === N || t === B) && (from >> 4) === backRow && (to >> 4) !== backRow;
+    var center = ['d4', 'e4', 'd5', 'e5'];
+    f.center = t === P && center.indexOf(sq(to)) >= 0;
+    f.earlyQueen = ply < 12 && t === Q && !f.capture;
+    f.kingWalk = t === K && !f.castle && ply < 40 && hasQueens(pos);
+    f.rim = t === N && ((to & 7) === 0 || (to & 7) === 7) && !f.capture;
+    f.fPawn = ply < 16 && t === P && (from & 7) === 5 && (from >> 4) === (us ? 1 : 6);
+    f.repeat = f.opening && !f.capture && t !== P && t !== K && movedBefore(pos, from);
+
+    var hangBefore = hangingPieces(pos, us);
+    pos.make(m);
+    f.check = pos.inCheck();
+    f.mate = f.check && pos.moves().length === 0;
+    var hangAfter = hangingPieces(pos, us);
+    f.selfHang = hangAfter.filter(function (h) { return h.sq === to; })[0] || null;
+    f.targets = targetsFrom(pos, to);
+    // ponuda razmene: figura je napadnuta, ali branjena (nije prosto ostavljena)
+    var enemyAtt = weakestAttacker(pos, to, them);
+    if (t !== P && t !== K && enemyAtt >= 0 && !f.selfHang && !f.capture) {
+      var myDef = weakestAttacker(pos, to, us);
+      if (myDef >= 0) f.offer = { by: myDef, byType: pos.b[myDef] & 7, enemyType: pos.b[enemyAtt] & 7 };
+    }
+    f.fork = f.targets.length >= 2 && !f.selfHang;
+    f.saved = hangBefore.filter(function (h) {
+      var nowSq = h.sq === from ? to : h.sq;
+      return !hangAfter.some(function (a) { return a.sq === nowSq; });
+    });
+    f.ignored = hangAfter.filter(function (h) { return h.sq !== to && hangBefore.some(function (b) { return b.sq === h.sq; }); });
+    // figure koje su postale ugrožene baš zbog ovog poteza (ne računajući pomerenu)
+    f.exposed = hangAfter.filter(function (h) { return h.sq !== to && !hangBefore.some(function (b) { return b.sq === h.sq; }); });
+    // ko napada ugrožene figure (najslabiji napadač), za strelicu na tabli
+    hangAfter.forEach(function (h) { h.att = weakestAttacker(pos, h.sq, them); });
+    var col = to & 7;
+    f.rookOpen = t === R && !hasPawnOnFile(pos, col);
+    f.passedPush = t === P && !f.center && isPassed(pos, to);
+    pos.undo();
+    return f;
+  }
+
+  function weakestAttacker(pos, s, color) {
+    var best = -1;
+    pos.attackers(s, color).forEach(function (a) { if (best < 0 || VAL[pos.b[a] & 7] < VAL[pos.b[best] & 7]) best = a; });
+    return best;
+  }
+
+  /** Najslabija figura strane na potezu koja LEGALNO može da uzme na polju `s`. */
+  function weakestLegalAttacker(pos, s) {
+    var best = -1;
+    pos.moves().forEach(function (mv) {
+      if (((mv >> 7) & 127) !== s) return;
+      var fr = mv & 127;
+      if (best < 0 || VAL[pos.b[fr] & 7] < VAL[pos.b[best] & 7]) best = fr;
+    });
+    return best;
+  }
+
+  function hasQueens(pos) {
+    for (var s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue; } if ((pos.b[s] & 7) === Q) return true; }
+    return false;
+  }
+  function hasPawnOnFile(pos, col) {
+    for (var r = 0; r < 8; r++) if ((pos.b[r * 16 + col] & 7) === P) return true;
+    return false;
+  }
+  function isPassed(pos, s) {
+    var c = colorOf(pos.b[s]), row = s >> 4, col = s & 7, r, ff;
+    for (ff = col - 1; ff <= col + 1; ff++) {
+      if (ff < 0 || ff > 7) continue;
+      for (r = 0; r < 8; r++) {
+        var q = pos.b[r * 16 + ff];
+        if (q === (P | (c ^ 8)) && (c ? r > row : r < row)) return false;
+      }
+    }
+    return true;
+  }
+  function movedBefore(pos, from) {
+    for (var k = pos.stack.length - 2; k >= 0; k -= 2) if (((pos.stack[k].m >> 7) & 127) === from) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------- rečenice
+  function listTargets(ts) {
+    var names = ts.map(function (x) { return ACC[x.type] + ' na ' + sq(x.sq); });
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' i ' + names[names.length - 1] : names[0];
+  }
+
+  /** Pozitivni razlozi za potez (najvažniji prvi). */
+  function positiveReasons(f) {
+    var r = [];
+    if (f.mate) return ['Šah-mat! Kralj nema gde da pobegne.'];
+    if (f.promo) r.push('Pešak stiže do kraja table i postaje ' + NOM[f.promo] + '!');
+    if (f.offer) {
+      r.push('**Nudiš razmenu:** ako protivnik uzme ' + tvojA(f.type) + ', vraćaš mu ' + INS[f.offer.byType] + ' sa ' + sq(f.offer.by) +
+        (VAL[f.offer.enemyType] > VAL[f.type] ? ' — on bi izgubio više nego ti.' : ' — razmena je ravnopravna.'));
+    }
+    if (f.capture && f.captureFree) r.push('Uzimaš ' + adjA('nebranjen', f.capture) + ' ' + ACC[f.capture] + ' — čist dobitak materijala.');
+    else if (f.capture && VAL[f.capture] > VAL[f.type]) r.push('Uzimaš ' + ACC[f.capture] + ' figurom manje vrednosti — dobra razmena.');
+    else if (f.capture) r.push('Razmena: uzimaš ' + ACC[f.capture] + '.');
+    if (f.fork) r.push('Viljuška! Tvoj ' + NOM[f.type] + ' istovremeno napada ' + listTargets(f.targets) + ' — protivnik ne može sve da spasi.');
+    else if (f.check) r.push('Daješ šah i protivnik mora da reaguje.');
+    else if (f.targets.length === 1 && f.targets[0].type !== K) r.push('Napadaš ' + ACC[f.targets[0].type] + ' na ' + sq(f.targets[0].sq) + '.');
+    if (f.saved.length && !f.capture) {
+      var s0 = f.saved[0];
+      r.push(s0.sq === f.from ? 'Sklanjaš ' + adjA('napadnut', s0.type) + ' ' + ACC[s0.type] + ' na sigurno.' : 'Štitiš ' + adjA('napadnut', s0.type) + ' ' + ACC[s0.type] + ' na ' + sq(s0.sq) + '.');
+    }
+    if (f.castle) r.push('Rokada: kralj je na sigurnom, a top ulazi u igru.');
+    if (f.develop) r.push('Razvijaš ' + ACC[f.type] + ' — u otvaranju figure treba što pre dovesti u igru.');
+    if (f.center) r.push('Pešak zauzima centar i daje prostor tvojim figurama.');
+    if (f.rookOpen) r.push('Top na otvorenoj liniji je mnogo aktivniji.');
+    if (f.passedPush) r.push('Guraš slobodnog pešaka — njega niko od pešaka ne može da zaustavi.');
+    return r;
+  }
+
+  /** Kratka fraza za "Bolje je bilo X — ...". */
+  function shortReason(f) {
+    if (f.mate) return 'to je mat';
+    if (f.capture && f.captureFree) return 'uzima ' + adjA('nebranjen', f.capture) + ' ' + ACC[f.capture];
+    if (f.fork) return 'viljuška na ' + listTargets(f.targets);
+    if (f.capture && VAL[f.capture] >= VAL[f.type]) return 'uzima ' + ACC[f.capture];
+    if (f.saved.length) return f.saved[0].sq === f.from ? 'sklanja ' + adjA('napadnut', f.saved[0].type) + ' ' + ACC[f.saved[0].type] : 'štiti ' + ACC[f.saved[0].type] + ' na ' + sq(f.saved[0].sq);
+    if (f.check) return 'daje šah sa jakim napadom';
+    if (f.castle) return 'sklanja kralja rokadom';
+    if (f.develop) return 'razvija ' + ACC[f.type];
+    if (f.center) return 'zauzima centar';
+    if (f.targets.length) return 'napada ' + ACC[f.targets[0].type];
+    return '';
+  }
+
+  /** " — razlog" za predloženi potez; preskače razlog koji reči poteza već kažu (uzimanje). */
+  function why(f) {
+    var sr = shortReason(f);
+    return sr && sr.indexOf('uzima ') !== 0 && sr !== 'to je mat' ? ' — ' + sr : '';
+  }
+
+  /** Napomene o principima (blage, i za dobre poteze). */
+  function principleNotes(f) {
+    var r = [];
+    if (f.earlyQueen) r.push('Savet: rano izvođenje dame je rizično — protivnik je napada i usput razvija svoje figure.');
+    if (f.kingWalk) r.push('Savet: dok su dame na tabli, kralja ne šetaj — izgubio si pravo na rokadu i kralj je izložen.');
+    if (f.rim) r.push('Savet: konj na ivici kontroliše samo pola polja koja bi kontrolisao iz centra.');
+    if (f.fPawn) r.push('Savet: pomeranje f-pešaka rano slabi zaštitu tvog kralja.');
+    if (f.repeat && !f.saved.length) r.push('Savet: u otvaranju ne pomeraj istu figuru dva puta — razvij ostale.');
+    return r;
+  }
+
+  // --------------------------------------------------------------- ocena
+  /**
+   * Ocena igračevog poteza.
+   * @param pos  pozicija PRE poteza (sa istorijom)
+   * @param m    odigrani potez (int)
+   * @param a    rezultat Engine.analyze
+   * @param book {name} ako je potez iz teorije
+   */
+  function review(pos, m, a, book) {
+    var bestM = pos.findUci(a.best) || m;
+    var f = moveFeatures(pos, m);
+    var bf = bestM !== m ? moveFeatures(pos, bestM) : f;
+    var best = a.bestScore, played = Math.min(a.playedScore, best);
+    var loss = winPct(best) - winPct(played), cpLoss = best - played;
+    var cls;
+
+    if (book) cls = 'book';
+    else if (bestM === m || cpLoss <= 8) cls = isSacrifice(f) && (best < 500 || isMateScore(best)) && !f.mate ? 'brilliant' : 'best';
+    else if (loss < 2) cls = 'excellent';
+    else if (loss < 5) cls = 'good';
+    else if (loss < 10) cls = 'inaccuracy';
+    else if (loss < 20) cls = 'mistake';
+    else cls = 'blunder';
+    // propušten mat nije sitnica
+    if (isMateScore(best) && best > 0 && !isMateScore(played) && (cls === 'excellent' || cls === 'good' || cls === 'inaccuracy')) cls = played > 300 ? 'inaccuracy' : 'mistake';
+
+    var lines = [], threat = null;
+    var C = CLASSES[cls];
+    if (cls === 'book') {
+      lines.push('Ovo je poznata teorija' + (book.name ? ': ' + book.name + '.' : '.'));
+      var pr = positiveReasons(f); if (pr.length) lines.push(pr[0]);
+    } else if (C.good) {
+      var sx = f.selfHang ? sacrificeLine(pos, m, a, f) : null;
+      if (sx) lines.push(sx);
+      else if (cls === 'brilliant') lines.push('Žrtvuješ ' + ACC[f.type] + ', ali to je najjači potez u poziciji!');
+      var reasons = positiveReasons(f);
+      if (reasons.length) lines = lines.concat(reasons.slice(0, 2));
+      else if (cls === 'best') lines.push('Upravo ovo bih i ja odigrao — najjači potez u poziciji.');
+      else lines.push('Solidan potez koji čuva dobru poziciju.');
+      if (cls !== 'best' && cls !== 'brilliant' && bestM !== m) {
+        lines.push('Još preciznije je bilo: ' + bf.say + why(bf) + '.');
+      }
+      if (!f.mate && !sx) lines = lines.concat(principleNotes(f).slice(0, 1));
+    } else {
+      var bad = badReasons(pos, m, f, bf, a);
+      lines = lines.concat(bad.lines);
+      threat = bad.threat;
+    }
+    return {
+      cls: cls, label: C.label, sym: C.sym, color: C.color, good: C.good,
+      san: f.san, words: f.words, text: lines.join(' '),
+      best: a.best, bestSan: bf.san, bestSay: bf.say, showBest: bestM !== m && cls !== 'book' && cls !== 'best' && cls !== 'brilliant',
+      evalAfter: played, loss: Math.max(0, loss), threat: threat
+    };
+  }
+
+  /**
+   * Objašnjenje žrtve iz Stockfish varijante: šta protivnik radi i kako ti nastavljaš.
+   */
+  function sacrificeLine(pos, m, a, f) {
+    var pv = a.pvPlayed || [];
+    if (!pv.length) return null;
+    pos.make(m);
+    var rm = pos.findUci(pv[0]), out = null;
+    if (rm) {
+      var rf = moveFeatures(pos, rm);
+      if (rf.to !== f.to) {
+        out = '**Protivnik ne sme da uzme ' + tvojA(f.type) + '** — najbolje mu je: ' + rf.say + '.';
+      } else {
+        pos.make(rm);
+        var cm = pv[1] ? pos.findUci(pv[1]) : 0;
+        if (cm) {
+          var cf = moveFeatures(pos, cm), played = a.playedScore;
+          out = '**Zašto je žrtva dobra:** ako protivnik uzme (' + rf.words + '), igraš ' + cf.say +
+            (cf.mate ? '!' : isMateScore(played) && played > 0 ? ' i to vodi do mata.' : (why(cf) || (cf.check ? ' — jak napad na kralja' : '')) + '.');
+        }
+        pos.undo();
+      }
+    }
+    pos.undo();
+    return out;
+  }
+
+  function isSacrifice(f) {
+    if (!f.selfHang || f.type === P) return false;
+    return VAL[f.type] - VAL[f.capture || 0] >= 2;
+  }
+
+  function badReasons(pos, m, f, bf, a) {
+    var r = [], best = a.bestScore, played = a.playedScore;
+    var reply = null, rf = null;
+    pos.make(m);
+    if (a.pvPlayed && a.pvPlayed.length) {
+      reply = pos.findUci(a.pvPlayed[0]);
+      if (reply) rf = moveFeatures(pos, reply);
+    }
+    pos.undo();
+
+    // Posledica: šta protivnik sada može (prvi potez njegove najbolje varijante)
+    var threat = null, us = pos.b[f.from] & 8;
+    if (f.offer) {
+      r.push('**Ovo nije gubitak ' + (fem(f.type) ? 'dame' : ACC[f.type].replace(/a$/, 'a')) + ':** ako protivnik uzme, vraćaš mu ' +
+        INS[f.offer.byType] + ' sa ' + sq(f.offer.by) + '. Ipak, ova razmena ti ovde ne odgovara.');
+    }
+    if (isMateScore(played) && played < 0) {
+      r.push('Ovaj potez dozvoljava mat' + (mateIn(played) > 1 ? ' u ' + mateIn(played) + ' poteza' : '') + (rf ? '. Posledica: ' + rf.say + '.' : '.'));
+      if (rf) threat = makeThreat(rf, [pos.kings[us ? 1 : 0]]);
+    } else if (rf && rf.capture && (rf.captureFree || VAL[rf.capture] > VAL[rf.type])) {
+      r.push('Posledica: ' + rf.say + '.');
+      var cause = causeOfLoss(pos, f, rf.to);
+      if (cause) r.push(cause);
+      threat = makeThreat(rf, [rf.to]);
+    } else if (rf && rf.fork) {
+      r.push('Posledica — viljuška: ' + rf.say + '. Napada ' + listTargets(rf.targets) + '.');
+      threat = makeThreat(rf, rf.targets.map(function (x) { return x.sq; }));
+    } else if (rf && rf.check && played < best - 150) {
+      r.push('Posledica: ' + rf.say + ' i tvoj kralj dolazi pod jak napad.');
+      threat = makeThreat(rf, [pos.kings[us ? 1 : 0] === f.from ? f.to : pos.kings[us ? 1 : 0]]);
+    } else if (f.exposed.length || f.ignored.length) {
+      var hs = f.exposed[0] || f.ignored[0];
+      r.push('Posledica: ' + tvojN(hs.type) + ' na ' + sq(hs.sq) + ' je ' + (fem(hs.type) ? 'ugrožena' : 'ugrožen') + ' — protivnik ' + njega(hs.type) + ' može uzeti.');
+      var c2 = causeOfLoss(pos, f, hs.sq);
+      if (c2) r.push(c2);
+      if (hs.att >= 0) threat = { from: hs.att, to: hs.sq, danger: [hs.sq] };
+    }
+
+    // propuštena prilika
+    if (isMateScore(best) && best > 0) r.push('Propustio si mat! ' + (mateIn(best) > 1 ? 'Potez ' + bf.say + ' vodi do mata u ' + mateIn(best) + ' poteza.' : 'Mat je bio: ' + bf.say + '.'));
+    else if (bf.capture && (bf.captureFree || VAL[bf.capture] > VAL[bf.type])) r.push('Propustio si da uzmeš ' + ACC[bf.capture] + ': ' + bf.say + '.');
+    else if (bf.fork) r.push('Propustio si viljušku: ' + bf.say + '.');
+    else r.push('Bolje je bilo: ' + bf.say + why(bf) + '.');
+    if (!r.length) r.push('Ovim potezom pozicija ti postaje lošija.');
+    return { lines: r.concat(principleNotes(f).slice(0, 1)), threat: threat };
+  }
+
+  /** Strelica i ugrožena polja za prikaz posledice na tabli. */
+  function makeThreat(rf, danger) {
+    return { from: rf.from, to: rf.to, say: rf.say, danger: danger };
+  }
+
+  /**
+   * Zašto je figura na `lostSq` izgubljena (pos = pozicija PRE tvog poteza).
+   */
+  function causeOfLoss(pos, f, lostSq) {
+    var us = pos.b[f.from] & 8, lost = pos.b[lostSq];
+    if (lostSq === f.to) return 'Figura koju si pomerio ostala je nedovoljno branjena.';
+    if (!lost) return '';
+    var lt = lost & 7, mover = tvojN(f.type), moverF = fem(f.type);
+    if (f.ignored.some(function (h) { return h.sq === lostSq; })) {
+      return cap1(tvojN(lt)) + ' na ' + sq(lostSq) + ' je već ' + (fem(lt) ? 'bila napadnuta' : 'bio napadnut') + ', a ti ' + njega(lt) + ' nisi zaštitio.';
+    }
+    if (pos.attackers(lostSq, us).indexOf(f.from) >= 0) {
+      return cap1(mover) + ' je ' + (moverF ? 'branila ' : 'branio ') + ACC[lt] + ' na ' + sq(lostSq) + ' — kad si ' + njega(f.type) + ' pomerio, ' +
+        NOM[lt] + ' je ' + (fem(lt) ? 'ostala bez zaštite.' : 'ostao bez zaštite.');
+    }
+    return 'Ovim potezom si otvorio protivniku put do ' + (fem(lt) ? 'tvoje dame' : 'tvog ' + ACC[lt]) + ' na ' + sq(lostSq) + '.';
+  }
+
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+
+  // ----------------------------------------------------- potez protivnika
+  /**
+   * Komentar na potez računara.
+   * @param pos  pozicija PRE poteza protivnika
+   * @param info rezultat Engine.play
+   */
+  function opponentComment(pos, m, info, book) {
+    var f = moveFeatures(pos, m), lines = [];
+    var head = 'Protivnik: ' + f.say + '.';
+    if (book && book.name) head += ' (' + book.name + ')';
+    lines.push(head);
+    if (f.mate) return { text: 'Protivnik: ' + f.say + '. Pogledaj u pregledu partije gde je nastao problem.', check: true };
+    if (f.fork) lines.push('Pazi, viljuška: napada ' + listTargets(f.targets) + '!');
+    pos.make(m);
+    var inCheck = pos.inCheck();
+    if (f.capture) {
+      // može li igrač da uzme nazad figuru koja je upravo uzela?
+      var rec = weakestLegalAttacker(pos, f.to);
+      if (rec >= 0) {
+        var capT = pos.b[f.to] & 7, rt = pos.b[rec] & 7, guarded = pos.attackers(f.to, pos.turn ^ 8).length > 0;
+        if (!guarded || VAL[capT] >= VAL[rt]) lines.push('**Možeš da uzmeš nazad:** ' + INS[rt] + ' sa ' + sq(rec) + ' uzimaš ' + ACC[capT] + ' na ' + sq(f.to) + '.');
+      }
+    }
+    var hang = hangingPieces(pos, pos.turn).filter(function (h) { return h.type !== P || !h.defended; });
+    pos.undo();
+    if (inCheck) lines.push('Šah! Brani kralja: pomeri ga, prepreči liniju ili uzmi figuru koja daje šah.');
+    else if (hang.length && !f.fork) lines.push('Pazi: ' + tvojN(hang[0].type) + ' na ' + sq(hang[0].sq) + ' je ' + adjN('napadnut', hang[0].type) + (hang[0].defended ? ' slabijom figurom.' : ' i nije ' + adjN('branjen', hang[0].type) + '.'));
+    if (info && !info.book && info.best - info.score > 120) lines.push('Protivnik je pogrešio! Potraži kako to da iskoristiš.');
+    if (lines.length === 1) {
+      var pr = positiveReasons(f).filter(function (x) { return x.indexOf('Razvijaš') === 0 || x.indexOf('Pešak zauzima') === 0 || x.indexOf('Rokada') === 0; });
+      if (pr.length) lines.push(pr[0].replace('Razvijaš', 'Razvija').replace('tvojim', 'njegovim'));
+      else lines.push('Razmisli šta ovim potezom preti.');
+    }
+    return { text: lines.join(' '), check: inCheck };
+  }
+
+  // ----------------------------------------------------------------- pomoć
+  /** Prva, idejna pomoć (bez otkrivanja poteza). */
+  function hintIdea(pos, bestUci) {
+    var m = pos.findUci(bestUci);
+    if (!m) return 'Razmisli koja tvoja figura može da bude aktivnija.';
+    var f = moveFeatures(pos, m);
+    var piece = 'Obrati pažnju na svog ' + ACC[f.type] + ' na ' + sq(f.from) + '. ';
+    if (f.mate) return piece + 'Postoji mat! Traži šah posle kog kralj nema izlaz.';
+    if (f.saved.length && f.saved[0].sq === f.from) return piece + 'U opasnosti je — nađi ' + (fem(f.type) ? 'joj' : 'mu') + ' sigurno polje.';
+    if (f.saved.length) return 'Jedna tvoja figura je napadnuta. Kako da je zaštitiš?';
+    if (f.capture && (f.captureFree || VAL[f.capture] > VAL[f.type])) return piece + 'Neka protivnička figura nije dobro zaštićena.';
+    if (f.fork) return piece + 'Može jednim potezom da napadne dve figure.';
+    if (f.check) return piece + 'Razmisli o šahu.';
+    if (f.castle) return 'Vreme je da skloniš kralja na sigurno.';
+    if (f.develop) return piece + 'Još nije u igri — razvij ' + njega(f.type) + '.';
+    if (f.center) return 'Razmisli kako da ojačaš centar pešacima.';
+    return piece + 'Gde bi bila aktivnija?';
+  }
+
+  /** Pomoć sa konkretnim potezom: šta odigrati i zašto. */
+  function hintText(pos, bestUci) {
+    var m = pos.findUci(bestUci);
+    if (!m) return '';
+    var f = moveFeatures(pos, m);
+    return 'Odigraj: ' + f.say + why(f) + '.';
+  }
+
+  // ------------------------------------------------------------------- mat
+  /**
+   * Ko učestvuje u matu (pos = matirana pozicija, na potezu je matirana strana):
+   * checkers — daju šah; guards — čuvaju polja za bekstvo; blockers — kraljeve figure koje mu zatvaraju put.
+   */
+  function mateParticipants(pos) {
+    var c = pos.turn, a = c ^ 8, K = pos.kings[c ? 1 : 0];
+    var checkers = pos.attackers(K, a), guards = {}, blockers = [], escapes = [];
+    var kp = pos.b[K];
+    pos.b[K] = 0;   // bez kralja, da se vide i polja "iza" njega na liniji šaha
+    [-17, -16, -15, -1, 1, 15, 16, 17].forEach(function (d) {
+      var s = K + d;
+      if (s & 0x88) return;
+      var q = pos.b[s];
+      if (q && (q & 8) === c) { blockers.push(s); return; }
+      if (!q) escapes.push(s);   // × samo na prazna polja
+      pos.attackers(s, a).forEach(function (gq) { (guards[gq] = guards[gq] || []).push(s); });
+    });
+    pos.b[K] = kp;
+    return { king: K, checkers: checkers, guards: guards, blockers: blockers, escapes: escapes };
+  }
+
+  function mateText(pos) {
+    var p = mateParticipants(pos), b = pos.b;
+    var name = function (s) { return NOM[b[s] & 7] + ' na ' + sq(s); };
+    var out = ['**Kako je nastao mat:** ' + p.checkers.map(name).join(' i ') + ' daje šah kralju na ' + sq(p.king) + '.'];
+    var gk = Object.keys(p.guards).map(Number), escape = [], protect = [];
+    gk.forEach(function (s) {
+      var free = p.guards[s].filter(function (t) { return p.checkers.indexOf(t) < 0; });
+      var prot = p.guards[s].filter(function (t) { return p.checkers.indexOf(t) >= 0; });
+      if (free.length) escape.push(name(s) + ' (' + free.map(sq).join(', ') + ')');
+      prot.forEach(function (t) {
+        protect.push('Kralj ne može da uzme ' + ACC[b[t] & 7] + ' na ' + sq(t) + ' jer ' + (fem(b[t] & 7) ? 'je' : 'ga') + ' štiti ' + name(s) + '.');
+      });
+    });
+    if (escape.length) out.push('Polja za bekstvo čuvaju: ' + escape.join('; ') + '.');
+    out = out.concat(protect);
+    if (p.blockers.length) out.push('Kralju put zatvaraju i njegove sopstvene figure: ' + p.blockers.map(name).join(', ') + '.');
+    out.push('Šah nije moglo da se blokira niti da se uzme figura koja ga daje.');
+    return out.join(' ');
+  }
+
+  // ------------------------------------------------------------- statistika
+  function accuracyOf(loss) { return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)); }
+
+  function summary(reviews) {
+    var counts = {}, sum = 0, n = 0;
+    Object.keys(CLASSES).forEach(function (k) { counts[k] = 0; });
+    reviews.forEach(function (r) { if (!r) return; counts[r.cls]++; sum += r.cls === 'book' ? 100 : accuracyOf(r.loss); n++; });
+    return { counts: counts, accuracy: n ? Math.round(sum / n) : 0 };
+  }
+
+  return {
+    CLASSES: CLASSES, PIECE_TIPS: PIECE_TIPS, GREETING: GREETING, NOM: NOM,
+    review: review, opponentComment: opponentComment, hintIdea: hintIdea, hintText: hintText, summary: summary,
+    fmtScore: fmtScore, moveWords: moveWords, mateParticipants: mateParticipants, mateText: mateText, winPct: winPct, moveFeatures: moveFeatures, hangingPieces: hangingPieces
+  };
+})(typeof Core !== 'undefined' ? Core : require('./core.js'));
+
+
+/*
+ * app.js — tok partije (kontroler) i paneli interfejsa.
+ * Zavisi od: Core (pravila/engine), Mentor (objašnjenja), Store/EngineClient (servisi), BoardView (tabla).
+ */
+(function () {
+  'use strict';
+
+  var HELP_LIMIT = 3;        // broj pomoći i vraćanja po partiji
+  var ANALYSIS_MS = 700;     // koliko mentor analizira svaki tvoj potez
+  var MIN_REPLY_MS = 450;    // da protivnik ne odgovara "nestvarno" brzo
+
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  // ================================================================ modal
+  var Modal = {
+    show: function (html, bind) {
+      $('#sheet').innerHTML = html;
+      $('#modal').classList.remove('hidden');
+      if (bind) bind($('#sheet'));
+    },
+    hide: function () { $('#modal').classList.add('hidden'); },
+    confirm: function (title, text, okLabel, cancelLabel) {
+      return new Promise(function (resolve) {
+        Modal.show('<h2>' + title + '</h2><p>' + text + '</p>' +
+          '<button class="btn sec" data-a="no">' + cancelLabel + '</button>' +
+          '<button class="btn warn" data-a="yes">' + okLabel + '</button>', function (el) {
+          el.querySelectorAll('[data-a]').forEach(function (b) {
+            b.onclick = function () { Modal.hide(); resolve(b.dataset.a === 'yes'); };
+          });
+        });
+      });
+    }
+  };
+  $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' && !Modal.locked) Modal.hide(); });
+
+  // ============================================================== stanje
+  var settings = Store.get('settings', { showMoves: true, showEval: true, pieceTips: true, waitForMe: true });
+  if (settings.waitForMe === undefined) settings.waitForMe = true;   // starija sačuvana podešavanja
+  var tipsSeen = Store.get('tips', {});
+  var stats = Store.get('stats', { games: 0, wins: 0, draws: 0, losses: 0, cleanWins: 0, accSum: 0, levels: [0, 0, 0, 0] });
+
+  var engine = new EngineService(document.getElementById('core-src').textContent);
+  var board = new BoardView($('#board'), onTap);
+
+  var g = null;          // sačuvana partija (serijalizuje se)
+  var pos = null;        // živa pozicija
+  var busy = false, token = 0;
+  var waiting = false;   // protivnik čeka da pritisneš "Nastavi"
+  var sel = null;        // izabrano polje
+  var oppSel = null;
+  var listCls = null;    // kategorija poteza iz koje je otvoren pregled (dugme "Nazad na listu")     // izabrana protivnička figura (prikaz gde može da ide)
+  var view = null;       // null = živa pozicija, inače broj odigranih poteza koji se prikazuje
+  var bestAt = null;     // indeks poteza za koji se prikazuje bolji potez
+  var previewStep = 0;   // 0 = pozicija pre poteza sa strelicom, 1 = bolji potez odigran
+  var previewTimer = null;
+  var hint = { ply: -1, stage: 0, best: null };
+  var live = { review: null, text: Mentor.GREETING, opp: '', head: null, thinking: '' };
+
+  function playerBit() { return g.color === 'w' ? Core.WHITE : Core.BLACK; }
+  function isPlayerTurn() { return pos.turn === playerBit(); }
+  function save() { Store.set('game', g); }
+
+  function replay(n) {
+    var p = new Core.Chess(g.startFen);
+    for (var i = 0; i < n; i++) p.make(p.findUci(g.moves[i]));
+    return p;
+  }
+
+  // ========================================================== nova partija
+  function newGame(opts) {
+    token++;
+    var color = opts.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : opts.color;
+    g = { startFen: Core.START_FEN, color: color, level: opts.level, strict: !!opts.strict,
+          moves: [], sans: [], notes: [], evals: [], hints: 0, undos: 0, result: null };
+    pos = new Core.Chess(g.startFen);
+    busy = false; waiting = false; listCls = null; sel = null; view = null; stopPreview(); hint = { ply: -1, stage: 0, best: null };
+    board.flipped = color === 'b';
+    live = { review: null, head: null, text: Mentor.GREETING, opp: '', thinking: '' };
+    Store.set('lastOpts', opts);
+    save(); render();
+    if (!isPlayerTurn()) engineTurn(token);
+  }
+
+  function resume(saved) {
+    g = saved; pos = replay(g.moves.length);
+    board.flipped = g.color === 'b';
+    var last = g.notes.length - 1;
+    while (last >= 0 && !(g.notes[last] && g.notes[last].review)) last--;
+    live = { review: last >= 0 ? g.notes[last].review : null, text: '', opp: '', thinking: '' };
+    if (last < 0) live.text = Mentor.GREETING;
+    var lastNote = g.notes[g.notes.length - 1];
+    if (lastNote && lastNote.opp) live.opp = lastNote.opp;
+    render();
+    if (!g.result && !isPlayerTurn()) opponentNext(token);
+  }
+
+  // ============================================================ tok igre
+  function onTap(sq) {
+    if (view !== null) { stopPreview(); view = null; render(); return; }
+    var p = pos.b[sq], myTurn = !busy && !g.result && isPlayerTurn();
+    if (myTurn && sel !== null) {
+      var cands = pos.moves().filter(function (m) { return Core.mFrom(m) === sel && Core.mTo(m) === sq; });
+      if (cands.length > 1) { choosePromotion(cands); return; }
+      if (cands.length === 1) { playerMove(cands[0]); return; }
+    }
+    // protivnička figura: pokaži gde može da ide i šta napada (radi i dok protivnik čeka)
+    if (p && (p & 8) !== playerBit()) { sel = null; oppSel = oppSel === sq ? null : sq; render(); return; }
+    oppSel = null;
+    if (!myTurn) { render(); return; }
+    if (p && (p & 8) === playerBit() && sel !== sq) {
+      sel = sq;
+      var t = p & 7;
+      if (settings.pieceTips && !tipsSeen[t]) {
+        tipsSeen[t] = 1; Store.set('tips', tipsSeen);
+        live.head = { label: 'Kako se kreće: ' + Mentor.NOM[t], sym: 'i', color: '#5c9ad6' };
+        live.text = Mentor.PIECE_TIPS[t]; live.review = null; live.opp = '';
+      }
+    } else sel = null;
+    render();
+  }
+
+  function choosePromotion(cands) {
+    var c = g.color === 'w' ? 'w' : 'b';
+    var html = '<h2>Pešak postaje…</h2><div class="promo">';
+    [Core.QUEEN, Core.ROOK, Core.BISHOP, Core.KNIGHT].forEach(function (t) {
+      html += '<button data-t="' + t + '">' + BoardView.piece(t, c) + '</button>';
+    });
+    Modal.show(html + '</div>', function (el) {
+      el.querySelectorAll('[data-t]').forEach(function (b) {
+        b.onclick = function () {
+          Modal.hide();
+          playerMove(cands.filter(function (m) { return Core.mPromo(m) === +b.dataset.t; })[0]);
+        };
+      });
+    });
+  }
+
+  async function playerMove(m) {
+    var tok = token, uci = pos.uci(m), san = pos.san(m), before = g.moves.slice();
+    var book = Core.bookInfo(before.concat([uci]));
+    pos.make(m);
+    g.moves.push(uci); g.sans.push(san); g.notes.push(null); g.evals.push(g.evals.length ? g.evals[g.evals.length - 1] : 0);
+    sel = null; oppSel = null; busy = true;
+    live.thinking = 'Mentor analizira tvoj potez'; live.opp = '';
+    render(); save();
+
+    var a;
+    try { a = await engine.request({ type: 'analyze', startFen: g.startFen, moves: before, played: uci, timeMs: ANALYSIS_MS }); }
+    catch (e) { a = null; }
+    if (tok !== token) return;
+    var ply = g.moves.length - 1;
+    if (a) {
+      pos.undo();
+      var review = Mentor.review(pos, m, a, book ? { name: book.name } : null);
+      pos.make(m);
+      g.notes[ply] = { review: review };
+      g.evals[ply] = review.evalAfter;
+      live.review = review; live.head = null; live.text = '';
+      showToast(review);
+    }
+    live.thinking = '';
+    var st = pos.status();
+    if (st) { finish(st); return; }
+    save(); render();
+    await opponentNext(tok);
+  }
+
+  /**
+   * Prelaz na potez protivnika. Podrazumevano čeka da pročitaš mentora i pritisneš
+   * "Nastavi"; bez toga (podešavanje) daje bar nekoliko sekundi za čitanje.
+   */
+  async function opponentNext(tok) {
+    if (settings.waitForMe) { busy = false; waiting = true; render(); return; }
+    var n = g.notes[g.moves.length - 1], bad = n && n.review && !n.review.good;
+    await sleep(bad ? 3500 : 1800);
+    if (tok !== token) return;
+    await engineTurn(tok);
+  }
+
+  function onContinue() {
+    if (!waiting || busy) return;
+    waiting = false;
+    if (view !== null) { stopPreview(); view = null; }
+    engineTurn(token);
+  }
+
+  async function engineTurn(tok) {
+    busy = true; live.thinking = 'Protivnik razmišlja'; render();
+    var t0 = Date.now(), r;
+    try { r = await engine.request({ type: 'play', startFen: g.startFen, moves: g.moves.slice(), level: g.level }); }
+    catch (e) { r = { move: pos.uci(pos.moves()[0]), score: 0, best: 0 }; }
+    if (Date.now() - t0 < MIN_REPLY_MS) await sleep(MIN_REPLY_MS - (Date.now() - t0));
+    if (tok !== token) return;
+    var m = pos.findUci(r.move);
+    var book = Core.bookInfo(g.moves.concat([r.move]));
+    var c = Mentor.opponentComment(pos, m, r, book);
+    var san = pos.san(m);
+    pos.make(m);
+    var prevEval = g.evals.length ? g.evals[g.evals.length - 1] : 0;
+    g.moves.push(r.move); g.sans.push(san); g.notes.push({ opp: c.text });
+    g.evals.push(r.book ? prevEval : -r.score);
+    live.opp = c.text; live.thinking = '';
+    busy = false;
+    var st = pos.status();
+    if (st) { finish(st); render(); board.slide(Core.mFrom(m), Core.mTo(m)); return; }
+    save(); render();
+    if (view === null) board.slide(Core.mFrom(m), Core.mTo(m));
+  }
+
+  function outcome(result) {
+    if (result === '1/2') return 'draw';
+    return (result === '1-0') === (g.color === 'w') ? 'win' : 'loss';
+  }
+
+  function finish(st) {
+    g.result = st; busy = false; sel = null;
+    if (st.reason === 'mat') live.opp = ((live.opp || '') + ' ' + Mentor.mateText(pos)).trim();
+    var o = outcome(st.result), sum = Mentor.summary(g.notes.map(function (n) { return n && n.review; }));
+    stats.games++;
+    if (o === 'win') { stats.wins++; stats.levels[g.level]++; if (!g.hints && !g.undos) stats.cleanWins++; }
+    else if (o === 'draw') stats.draws++; else stats.losses++;
+    stats.accSum += sum.accuracy;
+    Store.set('stats', stats);
+    save(); render();
+    setTimeout(showGameOver, 900);
+  }
+
+  // =============================================== pomoć i vraćanje poteza
+  function helpBlocked() {
+    if (g.strict) { say('Igraš u strogom režimu — bez pomoći. Veruj sebi!'); return true; }
+    return busy || view !== null || !!g.result;
+  }
+
+  /** Pomoć: odmah pokazuje koju figuru i gde da odigraš (strelica), uz objašnjenje. */
+  async function onHint() {
+    if (helpBlocked() || !isPlayerTurn()) return;
+    var ply = g.moves.length;
+    if (hint.ply === ply) { showHint(); return; }   // već prikazano za ovu poziciju, ne naplaćuje se ponovo
+    if (g.hints >= HELP_LIMIT) { say('Iskoristio si sve pomoći u ovoj partiji. Sada je na tebi — razmisli mirno, imaš vremena.'); return; }
+    var tok = token; busy = true; live.thinking = 'Mentor traži najbolji potez'; render();
+    var a = await engine.request({ type: 'analyze', startFen: g.startFen, moves: g.moves.slice(), timeMs: ANALYSIS_MS * 1.5 });
+    busy = false; live.thinking = '';
+    if (tok !== token) return;
+    g.hints++;
+    hint = { ply: ply, stage: 2, best: a.best };
+    save(); showHint();
+  }
+
+  function showHint() {
+    var left = HELP_LIMIT - g.hints;
+    sel = Core.sqFromName(hint.best.slice(0, 2));   // figura je već izabrana — samo dodirni polje na koje pokazuje strelica
+    say(Mentor.hintText(pos, hint.best) + ' Dodirni polje na koje pokazuje strelica. ' +
+      (left ? 'Preostalo pomoći: ' + left + '.' : 'Ovo je bila poslednja pomoć u ovoj partiji.'),
+      { label: 'Pomoć', sym: '💡', color: '#c79a2b' });
+  }
+
+  async function onUndo() {
+    if (helpBlocked()) return;
+    var mine = g.moves.length - (g.color === 'b' ? 1 : 0);
+    if (mine <= 0) return;
+    if (g.undos >= HELP_LIMIT) { say('Iskoristio si sva vraćanja poteza. Greške su deo učenja — nastavi i probaj da se izvučeš!'); return; }
+    g.undos++;
+    if (isPlayerTurn() && g.moves.length) popMove();     // potez protivnika
+    popMove();                                            // tvoj potez
+    waiting = false;
+    hint = { ply: -1, stage: 0, best: null };
+    var left = HELP_LIMIT - g.undos;
+    live = { review: null, head: { label: 'Potez vraćen', sym: '↶', color: '#777' },
+      text: 'Razmisli ponovo — šta protivnik preti i koje su ti figure nebranjene? ' +
+        (left ? 'Preostalo vraćanja u ovoj partiji: ' + left + '.' : 'Ovo je bilo poslednje vraćanje u ovoj partiji.'), opp: '', thinking: '' };
+    save(); render();
+  }
+
+  function popMove() { pos.undo(); g.moves.pop(); g.sans.pop(); g.notes.pop(); g.evals.pop(); }
+
+  async function onResign() {
+    if (g.result || busy) return;
+    var ok = await Modal.confirm('Predaješ partiju?', 'Ponekad je bolje boriti se do kraja — i jači igrači greše.', 'Predajem', 'Igram dalje');
+    if (ok) finish({ result: g.color === 'w' ? '0-1' : '1-0', reason: 'predaja' });
+  }
+
+  function say(text, head) {
+    live.review = null; live.opp = ''; live.text = text;
+    live.head = head || { label: 'Mentor', sym: '🎓', color: '#555' };
+    render();
+  }
+
+  // ============================================================ pregled
+  function setView(v) {
+    stopPreview();
+    if (v !== null && (v >= g.moves.length)) v = null;
+    if (v !== null && v < 0) v = 0;
+    view = v; sel = null; render();
+  }
+
+  /**
+   * Pregled boljeg poteza kao animacija koja se ponavlja:
+   * pozicija pre tvog poteza sa zelenom strelicom, pa figura klizi na bolje polje.
+   */
+  function showBest(idx) {
+    stopPreview();
+    view = idx; bestAt = idx; sel = null; previewStep = 0; render();
+    var br = g.notes[idx].review.best;
+    var step = function () {
+      previewStep = 1 - previewStep;
+      render();
+      if (previewStep === 1) board.slide(Core.sqFromName(br.slice(0, 2)), Core.sqFromName(br.slice(2, 4)));
+      previewTimer = setTimeout(step, previewStep === 1 ? 2200 : 1200);
+    };
+    previewTimer = setTimeout(step, 1200);
+  }
+
+  function stopPreview() {
+    clearTimeout(previewTimer); previewTimer = null; bestAt = null; previewStep = 0;
+  }
+
+  // ============================================================ prikaz
+  function render() {
+    var shown = view === null ? pos : replay(view);
+    var bestMove = null;
+    if (bestAt !== null && previewStep === 1) {
+      var bu = g.notes[bestAt].review.best;
+      shown.make(shown.findUci(bu));
+      bestMove = { from: Core.sqFromName(bu.slice(0, 2)), to: Core.sqFromName(bu.slice(2, 4)) };
+    }
+    var nShown = view === null ? g.moves.length : view;
+    var lastIdx = nShown - 1;
+    var state = { board: shown.b, selected: sel, targets: [], last: bestMove, lastClass: bestMove ? 'better' : '', check: null, focus: null };
+    if (lastIdx >= 0 && bestAt === null) {
+      var lu = g.moves[lastIdx];
+      state.last = { from: Core.sqFromName(lu.slice(0, 2)), to: Core.sqFromName(lu.slice(2, 4)) };
+    }
+    if (shown.inCheck()) state.check = shown.kings[shown.turn ? 1 : 0];
+    if (view === null && sel !== null && settings.showMoves) {
+      var mine = pos.moves().filter(function (m) { return Core.mFrom(m) === sel; });
+      state.targets = mine.map(Core.mTo);
+      state.risky = riskySquares(mine);
+    }
+    if (view === null && hint.ply === g.moves.length && hint.stage >= 1 && hint.best) state.focus = Core.sqFromName(hint.best.slice(0, 2));
+    if (oppSel !== null && (view !== null || !pos.b[oppSel] || (pos.b[oppSel] & 8) === playerBit())) oppSel = null;
+    var reach = oppSel !== null ? opponentReach(oppSel) : null;
+    if (reach) { state.oppDots = reach.dots; state.oppHits = reach.hits; state.oppSel = oppSel; }
+    var cons = bestAt === null && !reach ? consequenceAt(lastIdx, state.last) : null;
+    // mat: označi sve figure koje u njemu učestvuju
+    var mated = bestAt === null && state.check !== null && shown.moves().length === 0;
+    if (mated) state.mate = Mentor.mateParticipants(shown);
+    if (cons) state.danger = cons.threat.danger;
+    board.render(state);
+
+    // strelice i oznake
+    var note = null;
+    if (bestAt !== null && g.notes[bestAt] && g.notes[bestAt].review) {
+      var br = g.notes[bestAt].review.best;
+      if (previewStep === 0) board.arrow(Core.sqFromName(br.slice(0, 2)), Core.sqFromName(br.slice(2, 4)), '#3d9a3d');
+      else board.arrow(null);
+      board.mark(null);
+      note = g.notes[bestAt];
+    } else {
+      if (view === null && hint.ply === g.moves.length && hint.stage === 2) board.arrow(Core.sqFromName(hint.best.slice(0, 2)), Core.sqFromName(hint.best.slice(2, 4)), '#e0a526');
+      else if (cons && cons.arrow) board.arrow(cons.threat.from, cons.threat.to, '#e03b3b');
+      else board.arrow(null);
+      var ln = lastIdx >= 0 ? g.notes[lastIdx] : null;
+      if (ln && ln.review) board.mark(state.last.to, ln.review.sym, ln.review.color); else board.mark(null);
+      note = view !== null ? ln : null;
+    }
+
+    renderMentor(note, view !== null);
+    renderMoves(lastIdx);
+    renderEval(lastIdx);
+
+    var banner = $('#reviewBanner');
+    if (bestAt !== null) {
+      var rv = g.notes[bestAt].review;
+      banner.textContent = (previewStep === 0 ? 'Ovde si mogao da igraš bolje… ' : 'Bolje: ' + (rv.bestSay || rv.bestSan)) + ' — dodirni tablu za povratak';
+      banner.classList.remove('hidden');
+    }
+    else if (mated && !reach) {
+      banner.textContent = 'Mat! Crveno: daje šah · narandžasto: čuva polja za bekstvo · plavo: zatvara kralja · ×: kralj ne može tu';
+      banner.classList.remove('hidden');
+    }
+    else if (reach) {
+      var ot = pos.b[oppSel] & 7;
+      banner.textContent = 'Protivnički ' + Mentor.NOM[ot] + ' (' + Core.sqName(oppSel) + '): crvene tačke — gde može da ide' +
+        (ot === Core.PAWN ? ' (pravo ide, koso uzima)' : '') +
+        (reach.hits.length ? ' · napada: ' + reach.hits.map(function (s) { return Mentor.NOM[pos.b[s] & 7] + ' ' + Core.sqName(s); }).join(', ') : '');
+      banner.classList.remove('hidden');
+    }
+    else if (state.risky && state.risky.length) {
+      banner.textContent = 'Narandžasti krug: na tom polju protivnik može da ti pojede figuru';
+      banner.classList.remove('hidden');
+    }
+    else if (cons && cons.arrow) { banner.textContent = 'Crveno: posledica tvog poteza' + (view !== null ? ' — dodirni tablu za povratak' : ''); banner.classList.remove('hidden'); }
+    else if (view !== null) { banner.textContent = 'Pregled: potez ' + view + ' od ' + g.moves.length + ' — dodirni tablu za povratak'; banner.classList.remove('hidden'); }
+    else banner.classList.add('hidden');
+
+    var cont = $('#btnContinue');
+    cont.classList.toggle('hidden', !(waiting && !busy && !g.result));
+    cont.textContent = view === null ? 'Nastavi ▶  protivnik je na potezu' : 'Nastavi ▶  nazad u igru';
+    $('#btnLevel').textContent = Core.LEVELS[g.level].name + (g.strict ? ' · strogo' : '');
+    $('#hintLeft').textContent = g.strict ? '' : HELP_LIMIT - g.hints;
+    $('#undoLeft').textContent = g.strict ? '' : HELP_LIMIT - g.undos;
+    $('#btnHint').disabled = g.strict || !!g.result;
+    $('#btnUndo').disabled = g.strict || !!g.result;
+    $('#btnResign').disabled = !!g.result;
+  }
+
+  /** Tekst mentora: escape, pa **ovako** postaje podebljano. */
+  function rich(t) {
+    return esc(t || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  }
+
+  function headHtml(h) {
+    return '<span class="sym" style="background:' + h.color + '">' + esc(h.sym) + '</span>' + esc(h.label);
+  }
+
+  /**
+   * Polja na koja izabrana figura može da ode, a gde bi je protivnik mogao uzeti sledećim potezom.
+   * Proverava se posle samog poteza, jer pomeranje figure može da otvori liniju.
+   */
+  function riskySquares(moves) {
+    var out = [];
+    moves.forEach(function (m) {
+      pos.make(m);
+      if (pos.attacked(Core.mTo(m), pos.turn)) out.push(Core.mTo(m));
+      pos.undo();
+    });
+    return out;
+  }
+
+  /**
+   * Gde protivnička figura može da ide (kao da je on na potezu) i koje tvoje figure napada.
+   */
+  function opponentReach(sq) {
+    var f = pos.fen().split(' '), p = pos.b[sq];
+    f[1] = (p & 8) ? 'b' : 'w'; f[3] = '-';
+    var p2 = new Core.Chess(f.join(' '));
+    var moves = p2.pseudo(false).filter(function (m) { return Core.mFrom(m) === sq && p2.isLegal(m); }).map(Core.mTo);
+    var attacks = pos.attacksFrom(sq);
+    var hits = attacks.filter(function (s) { return pos.b[s] && (pos.b[s] & 8) === playerBit(); });
+    var dots = moves.filter(function (s) { return hits.indexOf(s) < 0; });
+    if ((p & 7) === Core.PAWN) attacks.forEach(function (s) { if (!pos.b[s] && dots.indexOf(s) < 0) dots.push(s); });
+    return { dots: dots, hits: hits };
+  }
+
+  /**
+   * Posledica lošeg poteza za prikaz na tabli:
+   * - odmah posle tvog poteza: crvena strelica (šta protivnik može) i ugrožena polja;
+   * - ako je protivnik baš to odigrao: crveno polje gde je uzeo.
+   */
+  function consequenceAt(idx, last) {
+    var n = idx >= 0 ? g.notes[idx] : null;
+    if (n && n.review && n.review.threat) return { threat: n.review.threat, arrow: true };
+    var p = idx >= 1 ? g.notes[idx - 1] : null;
+    if (p && p.review && p.review.threat && last && last.from === p.review.threat.from && last.to === p.review.threat.to) {
+      return { threat: p.review.threat, arrow: false };
+    }
+    return null;
+  }
+
+  /** Koji potez se ocenjuje, prostim rečima (stare sačuvane partije imaju samo zapis). */
+  function moveTag(r) {
+    return '<span class="mword">' + esc(r.words || r.san) + '</span>';
+  }
+
+  function renderMentor(note, reviewing) {
+    var head = $('#mentorHead'), text = $('#mentorText'), opp = $('#mentorOpp'), btn = $('#btnShowBest'), cbtn = $('#btnShowCons'), lbtn = $('#btnBackList');
+    btn.classList.add('hidden'); cbtn.classList.add('hidden');
+    lbtn.classList.toggle('hidden', !(reviewing && listCls));
+    lbtn.onclick = function () { showMoveList(listCls); };
+    var r = null;
+    if (reviewing) {
+      if (note && note.review) { r = note.review; head.innerHTML = headHtml(r) + moveTag(r); text.innerHTML = rich(r.text); opp.textContent = ''; }
+      else if (note && note.opp) { head.innerHTML = ''; text.innerHTML = rich(note.opp); opp.textContent = ''; }
+      else { head.innerHTML = ''; text.textContent = view === 0 ? 'Početna pozicija.' : ''; opp.textContent = ''; }
+      if (r && r.showBest && bestAt === null) { btn.classList.remove('hidden'); btn.onclick = function () { showBest(g.notes.indexOf(note)); }; }
+      if (r && r.threat && bestAt !== null) { cbtn.classList.remove('hidden'); cbtn.onclick = function () { setView(g.notes.indexOf(note) + 1); }; }
+      return;
+    }
+    r = live.review;
+    if (r) { head.innerHTML = headHtml(r) + moveTag(r); text.innerHTML = rich(r.text); }
+    else { head.innerHTML = live.head ? headHtml(live.head) : ''; text.innerHTML = rich(live.text); }
+    if (live.thinking) opp.innerHTML = '<span class="thinking">' + esc(live.thinking) + '</span>';
+    else opp.innerHTML = rich(live.opp);
+    if (r && r.threat) {
+      cbtn.classList.remove('hidden');
+      cbtn.onclick = function () { for (var i = g.notes.length - 1; i >= 0; i--) if (g.notes[i] && g.notes[i].review === r) return setView(i + 1); };
+    }
+    if (r && r.showBest) {
+      btn.classList.remove('hidden');
+      btn.onclick = function () { for (var i = g.notes.length - 1; i >= 0; i--) if (g.notes[i] && g.notes[i].review === r) return showBest(i); };
+    }
+  }
+
+  function renderMoves(cur) {
+    var el = $('#moves'), html = '';
+    for (var i = 0; i < g.sans.length; i++) {
+      var n = g.notes[i], s = n && n.review ? '<span class="s" style="color:' + n.review.color + '">' + esc(n.review.sym) + '</span>' : '';
+      html += '<button class="mv' + (i === cur ? ' cur' : '') + '" data-i="' + i + '">' + (i % 2 === 0 ? '<span class="n">' + (i / 2 + 1) + '.</span>' : '') + esc(g.sans[i]) + s + '</button>';
+    }
+    if (g.result) html += '<span class="mv"><b>' + g.result.result.replace('1/2', '½-½') + '</b></span>';
+    el.innerHTML = html;
+    var c = el.querySelector('.cur');
+    if (c) el.scrollLeft = c.offsetLeft - el.clientWidth / 2;
+  }
+
+  function renderEval(idx) {
+    var bar = $('#evalbar');
+    bar.classList.toggle('off', !settings.showEval);
+    var s = idx >= 0 ? g.evals[idx] || 0 : 0;
+    var pct = Mentor.winPct(s);
+    // traka je iz ugla igrača: svetli deo = tvoja prednost
+    bar.querySelector('.fill').style.width = pct + '%';
+    bar.querySelector('.lbl').textContent = Mentor.fmtScore(s);
+  }
+
+  var toastTimer = null;
+  function showToast(r) {
+    var t = $('#toast');
+    t.className = 'toast hidden';
+    void t.offsetWidth;
+    t.textContent = r.label + (r.sym.length <= 2 && r.sym !== '✓' && r.sym !== '★' ? ' ' + r.sym : '');
+    t.style.background = r.color;
+    t.className = 'toast';
+    if (r.cls === 'blunder' && navigator.vibrate) navigator.vibrate(120);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast hidden'; }, 1700);
+  }
+
+  // ============================================================== ekrani
+  function showNewGame() {
+    var o = Store.get('lastOpts', { level: 0, color: 'w', strict: false });
+    var levels = [['Amater', 'pravi greške, za početak'], ['Rekreativac', 'igra solidno'], ['Ekspert', 'jak klupski igrač'], ['Velemajstor', 'najjači nivo']];
+    function draw() {
+      var h = '<h2>Nova partija</h2><div class="lbl2">Protivnik</div><div class="opts">';
+      levels.forEach(function (l, i) { h += '<button class="opt' + (o.level === i ? ' on' : '') + '" data-l="' + i + '"><b>' + l[0] + '</b><span>' + l[1] + '</span></button>'; });
+      h += '</div><div class="lbl2">Igraš sa</div><div class="opts three">';
+      [['w', 'Belim', BoardView.piece(Core.KING, 'w', 'ico')], ['b', 'Crnim', BoardView.piece(Core.KING, 'b', 'ico')], ['r', 'Nasumično', '🎲']].forEach(function (c) {
+        h += '<button class="opt' + (o.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '"><b>' + c[2] + '︎</b><span>' + c[1] + '</span></button>';
+      });
+      h += '</div><label class="toggle"><span>Strogi režim<small>Bez pomoći i vraćanja poteza — pravi test znanja</small></span><input type="checkbox" id="optStrict"' + (o.strict ? ' checked' : '') + '></label>' +
+        '<button class="btn" id="go">Počni partiju</button>';
+      if (g && !g.result && g.moves.length) h += '<button class="btn sec" id="cancel">Nastavi trenutnu partiju</button>';
+      Modal.show(h, function (el) {
+        el.querySelectorAll('[data-l]').forEach(function (b) { b.onclick = function () { o.level = +b.dataset.l; draw(); }; });
+        el.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { o.color = b.dataset.c; draw(); }; });
+        el.querySelector('#optStrict').onchange = function (e) { o.strict = e.target.checked; };
+        el.querySelector('#go').onclick = function () { Modal.hide(); newGame(o); };
+        var c = el.querySelector('#cancel'); if (c) c.onclick = Modal.hide;
+      });
+    }
+    draw();
+  }
+
+  /** Ekran kraja partije; kategorije ocena su dugmad koja vode na listu tih poteza. */
+  function showGameOver() {
+    var st = g.result, o = outcome(st.result), sum = Mentor.summary(g.notes.map(function (n) { return n && n.review; }));
+    var title = o === 'win' ? 'Pobeda! 🎉' : o === 'draw' ? 'Remi' : 'Poraz';
+    var reason = { 'mat': 'šah-matom', 'pat': '— pat', 'predaja': 'predajom', 'pravilo 50 poteza': '— pravilo 50 poteza', 'trostruko ponavljanje': '— trostruko ponavljanje', 'nedovoljno materijala': '— nedovoljno materijala' }[st.reason] || st.reason;
+    var h = '<h2>' + title + ' <span style="font-size:14px;color:#aaa">' + reason + '</span></h2>' +
+      '<div class="lbl2">Tvoja tačnost</div><div class="big">' + sum.accuracy + '%</div>' +
+      '<p style="font-size:13px;color:#9a9692">Dodirni kategoriju da vidiš te poteze.</p><div class="counts">';
+    Object.keys(Mentor.CLASSES).forEach(function (k) {
+      var C = Mentor.CLASSES[k], n = sum.counts[k];
+      h += '<button class="cnt" data-k="' + k + '"' + (n ? '' : ' disabled') + '><span class="sym" style="background:' + C.color + '">' + C.sym + '</span>' + C.label + '<b>' + n + (n ? ' ›' : '') + '</b></button>';
+    });
+    h += '</div>';
+    if (st.reason === 'mat') h += '<p style="font-size:13px">Na tabli su označene figure koje su učestvovale u matu, a mentor je opisao kako je nastao.</p>';
+    var helped = g.hints + g.undos;
+    if (o === 'win' && !helped) h += '<div class="medal">🏅 Pobeda bez ikakve pomoći!</div>';
+    else if (helped) h += '<p>Koristio si pomoć ' + g.hints + '× i vraćanje ' + g.undos + '×. Sledeći put probaj potpuno sam — tako najbrže napreduješ. 💪</p>';
+    else h += '<p>Odigrao si bez pomoći — svaka čast. Pregledaj partiju i pogledaj gde si pogrešio.</p>';
+    h += '<button class="btn sec" id="rev">Pregledaj partiju</button><button class="btn" id="again">Nova partija</button>';
+    Modal.show(h, function (el) {
+      el.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { showMoveList(b.dataset.k); }; });
+      el.querySelector('#rev').onclick = function () { Modal.hide(); listCls = null; setView(0); };
+      el.querySelector('#again').onclick = showNewGame;
+    });
+  }
+
+  /** Lista tvojih poteza jedne kategorije; dodir na potez vodi na tu poziciju na tabli. */
+  function showMoveList(k) {
+    var C = Mentor.CLASSES[k], items = [];
+    g.notes.forEach(function (n, i) { if (n && n.review && n.review.cls === k) items.push(i); });
+    var h = '<h2><span class="sym big-sym" style="background:' + C.color + '">' + esc(C.sym) + '</span> ' + C.label + ' (' + items.length + ')</h2><div class="mlist">';
+    items.forEach(function (i) {
+      var r = g.notes[i].review, first = (r.text || '').replace(/\*\*/g, '').split(/(?<=[.!])\s/)[0];
+      h += '<button class="mitem" data-i="' + i + '"><span class="mnum">Potez ' + (Math.floor(i / 2) + 1) + '</span>' +
+        '<b>' + esc(r.words || r.san) + '</b> <span class="msan">(' + esc(r.san) + ')</span><small>' + esc(first) + '</small></button>';
+    });
+    h += '</div>' + (g.result ? '<button class="btn sec" id="back">← Nazad na rezultat</button>' : '<button class="btn sec" id="back">Zatvori</button>');
+    Modal.show(h, function (el) {
+      el.querySelectorAll('[data-i]').forEach(function (b) {
+        b.onclick = function () { listCls = k; Modal.hide(); setView(+b.dataset.i + 1); };
+      });
+      el.querySelector('#back').onclick = function () { if (g.result) showGameOver(); else Modal.hide(); };
+    });
+  }
+
+
+  function showMenu() {
+    Modal.show('<h2>Meni</h2><div class="menu">' +
+      '<button data-a="new">' + BoardView.piece(Core.PAWN, 'w', 'ico') + ' Nova partija</button>' +
+      '<button data-a="learn">📘 Kako se kreću figure</button>' +
+      '<button data-a="stats">📊 Statistika</button>' +
+      '<button data-a="set">⚙️ Podešavanja</button>' +
+      '<button data-a="about">ℹ️ O aplikaciji</button>' +
+      (g.result ? '<button data-a="result">🏁 Rezultat partije</button>' : '') + '</div>', function (el) {
+      el.querySelectorAll('[data-a]').forEach(function (b) {
+        b.onclick = function () { ({ new: showNewGame, learn: showLearn, stats: showStats, set: showSettings, about: showAbout, result: showGameOver })[b.dataset.a](); };
+      });
+    });
+  }
+
+  function showLearn() {
+    var h = '<h2>Kako se kreću figure</h2>';
+    [Core.KING, Core.QUEEN, Core.ROOK, Core.BISHOP, Core.KNIGHT, Core.PAWN].forEach(function (t) {
+      h += '<p>' + BoardView.piece(t, 'w', 'ico big') + ' <b>' + Mentor.NOM[t][0].toUpperCase() + Mentor.NOM[t].slice(1) + '</b> — ' + Mentor.PIECE_TIPS[t] + '</p>';
+    });
+    h += '<h2 style="margin-top:18px">Kako se čita zapis poteza</h2>' +
+      '<p>U listi poteza ispod table potezi su zapisani kratko, kao u šahovskim knjigama. Mentor uvek piše i rečima, a zapis stavlja u zagradu.</p>' +
+      '<p><b>Polja:</b> kolone su slova a–h (s leva na desno), redovi brojevi 1–8. Polje <b>g4</b> je kolona g, red 4.</p>' +
+      '<p><b>Figure:</b> K = kralj, D = dama, T = top, L = lovac, S = konj (zvanično „skakač”, otuda slovo S). Pešak nema slovo — piše se samo polje (npr. <b>e4</b>).</p>' +
+      '<p><b>x</b> = uzima. <b>Lxg4</b> znači: lovac uzima figuru na g4. <b>exd5</b>: pešak sa kolone e uzima na d5.</p>' +
+      '<p><b>+</b> = šah, <b>#</b> = šah-mat, <b>O-O</b> = mala rokada, <b>O-O-O</b> = velika rokada, <b>=D</b> = pešak postaje dama.</p>' +
+      '<p>Ako dve iste figure mogu na isto polje, dodaje se odakle kreće: <b>Sbd2</b> = konj sa kolone b ide na d2.</p>';
+    h += '<p><b>Cilj igre:</b> matirati protivničkog kralja — napasti ga tako da nema odbranu.</p>' +
+      '<p><b>Vrednost figura:</b> pešak 1, konj 3, lovac 3, top 5, dama 9. Ne menjaj jaču figuru za slabiju bez razloga.</p>' +
+      '<button class="btn" id="ok">Razumem</button>';
+    Modal.show(h, function (el) { el.querySelector('#ok').onclick = Modal.hide; });
+  }
+
+  function showStats() {
+    var avg = stats.games ? Math.round(stats.accSum / stats.games) : 0;
+    var rows = [['Odigrano partija', stats.games], ['Pobede', stats.wins], ['Remiji', stats.draws], ['Porazi', stats.losses],
+      ['Pobede bez pomoći 🏅', stats.cleanWins], ['Prosečna tačnost', avg + '%']];
+    Core.LEVELS.forEach(function (L, i) { rows.push(['Pobede — ' + L.name, stats.levels[i]]); });
+    Modal.show('<h2>Statistika</h2>' + rows.map(function (r) { return '<div class="stat"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') +
+      '<button class="btn" id="ok">Zatvori</button>', function (el) { el.querySelector('#ok').onclick = Modal.hide; });
+  }
+
+  function showAbout() {
+    Modal.show('<h2>O aplikaciji</h2>' +
+      '<p>Šah sa mentorom je besplatna aplikacija za učenje šaha. Radi bez interneta i bez reklama.</p>' +
+      '<p>Šahovski engine: <b>' + esc(engine.name) + '</b>. Igra protiv tebe i analizira tvoje poteze za mentora.</p>' +
+      '<p>Stockfish je slobodan softver pod licencom GNU GPL v3 (stockfishchess.org, github.com/nmrugg/stockfish.js). ' +
+      'I ova aplikacija se zato deli pod GPL v3, sa izvornim kodom.</p>' +
+      '<button class="btn" id="ok">Zatvori</button>', function (el) { el.querySelector('#ok').onclick = Modal.hide; });
+  }
+
+  function showSettings() {
+    var items = [['waitForMe', 'Protivnik čeka na „Nastavi”', 'Posle tvog poteza imaš vremena da pročitaš mentora; protivnik igra tek kad pritisneš Nastavi'],
+      ['showMoves', 'Prikaži moguće poteze', 'Sive tačke: gde izabrana figura može da ode. Narandžasti krug: tu bi ti je protivnik mogao pojesti'],
+      ['showEval', 'Traka ocene pozicije', 'Koliko stojiš bolje ili lošije, po mentoru'],
+      ['pieceTips', 'Saveti o kretanju figura', 'Mentor objasni figuru kad je prvi put dodirneš']];
+    var h = '<h2>Podešavanja</h2>';
+    items.forEach(function (it) {
+      h += '<label class="toggle"><span>' + it[1] + '<small>' + it[2] + '</small></span><input type="checkbox" data-k="' + it[0] + '"' + (settings[it[0]] ? ' checked' : '') + '></label>';
+    });
+    h += '<button class="btn sec" id="resetTips">Ponovo prikaži savete o figurama</button><button class="btn" id="ok">Gotovo</button>';
+    Modal.show(h, function (el) {
+      el.querySelectorAll('[data-k]').forEach(function (c) { c.onchange = function () {
+        settings[c.dataset.k] = c.checked; Store.set('settings', settings);
+        if (c.dataset.k === 'waitForMe' && !c.checked && waiting) { Modal.hide(); onContinue(); }
+        render();
+      }; });
+      el.querySelector('#resetTips').onclick = function () { tipsSeen = {}; Store.set('tips', tipsSeen); this.textContent = 'Saveti će se ponovo prikazati ✓'; };
+      el.querySelector('#ok').onclick = Modal.hide;
+    });
+  }
+
+  // ============================================================ povezivanje
+  $('#btnMenu').onclick = showMenu;
+  $('#btnLevel').onclick = showNewGame;
+  $('#btnHint').onclick = onHint;
+  $('#btnUndo').onclick = onUndo;
+  $('#btnResign').onclick = onResign;
+  $('#btnContinue').onclick = onContinue;
+  $('#btnFirst').onclick = function () { setView(0); };
+  $('#btnPrev').onclick = function () { setView((view === null ? g.moves.length : view) - 1); };
+  $('#btnNext').onclick = function () { if (view !== null) setView(view + 1); };
+  $('#btnLast').onclick = function () { setView(null); };
+  $('#moves').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-i]');
+    if (b) setView(+b.dataset.i + 1);
+  });
+
+  var saved = Store.get('game', null);
+  if (saved && !saved.result && saved.moves) resume(saved);
+  else { newGame(Store.get('lastOpts', { level: 0, color: 'w', strict: false })); showNewGame(); }
+})();
+</script>
+</body>
+</html>

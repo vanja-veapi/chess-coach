@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#262421">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Šah sa mentorom</title>
+<meta name="claude:search" content="Šahovska igra na srpskom protiv računara sa četiri nivoa težine, od amatera do velemajstora. Mentor ocenjuje svaki potez (briljantan, najbolji, odličan, dobar, netačnost, greška, gruba greška) i objašnjava zašto. Zelena tabla, panel mentora, pregled partije i statistika. Chess trainer with move review.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<!--PIECES-->
+<div id="app">
+  <header class="top">
+    <div class="brand"><svg class="pc w ico" viewBox="0 0 45 45"><use href="#p2"/></svg> Šah sa mentorom</div>
+    <button id="btnLevel" class="chip" aria-label="Nivo protivnika"></button>
+    <button id="btnMenu" class="icon" aria-label="Meni">☰</button>
+  </header>
+
+  <div id="evalbar" class="evalbar"><div class="fill"></div><span class="lbl"></span></div>
+
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <div id="reviewBanner" class="review-banner hidden"></div>
+
+  <section class="mentor">
+    <div class="avatar" aria-hidden="true">🎓</div>
+    <div class="bubble">
+      <div id="mentorHead" class="mhead"></div>
+      <div id="mentorText" class="mtext"></div>
+      <div id="mentorOpp" class="mopp"></div>
+      <div class="links">
+        <button id="btnBackList" class="link hidden">↩ Nazad na listu</button>
+        <button id="btnShowCons" class="link danger-link hidden">⚠ Pogledaj posledicu</button>
+        <button id="btnShowBest" class="link hidden">▶ Pogledaj bolji potez</button>
+      </div>
+    </div>
+  </section>
+
+  <button id="btnContinue" class="continue hidden">Nastavi ▶</button>
+
+  <div id="moves" class="moves"></div>
+
+  <nav class="controls">
+    <button id="btnFirst" class="ctl" aria-label="Početak">⏮</button>
+    <button id="btnPrev" class="ctl" aria-label="Prethodni potez">◀</button>
+    <button id="btnNext" class="ctl" aria-label="Sledeći potez">▶</button>
+    <button id="btnLast" class="ctl" aria-label="Trenutna pozicija">⏭</button>
+    <button id="btnHint" class="ctl help">💡<small id="hintLeft"></small></button>
+    <button id="btnUndo" class="ctl help">↶<small id="undoLeft"></small></button>
+    <button id="btnResign" class="ctl" aria-label="Predaj">🏳</button>
+  </nav>
+</div>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+
+<script id="core-src">/*CORE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "sah-mentor",
+  "version": "1.0.0",
+  "description": "Šah sa mentorom — šahovska igra za učenje sa Stockfish engine-om",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "node web/dev-server.js",
+    "build": "node web/build.js",
+    "test": "node test/perft.js && node test/mentor.js"
+  }
+}
